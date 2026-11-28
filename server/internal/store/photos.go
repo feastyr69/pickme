@@ -32,9 +32,67 @@ type Photo struct {
 	CreatedAt   time.Time `json:"created_at"`
 }
 
+type PhotoUploadSession struct {
+	PhotoID   string
+	GroupID   string
+	UserID    string
+	Completed bool
+}
+
 type PhotoStore struct {
 	Pool  *pgxpool.Pool
 	Cache *MemoryCache
+}
+
+func (s *PhotoStore) GetOrCreateUploadSession(ctx context.Context, photoID, groupID, userID string) (*PhotoUploadSession, error) {
+	_, err := s.Pool.Exec(ctx, `
+		INSERT INTO photo_upload_sessions (photo_id, group_id, user_id)
+		SELECT $1, $2, $3
+		WHERE NOT EXISTS (SELECT 1 FROM photos WHERE id = $1)
+		ON CONFLICT (photo_id) DO NOTHING
+	`, photoID, groupID, userID)
+	if err != nil {
+		return nil, fmt.Errorf("create upload session: %w", err)
+	}
+
+	session := &PhotoUploadSession{}
+	err = s.Pool.QueryRow(ctx, `
+		SELECT photo_id, group_id, user_id, completed_at IS NOT NULL
+		FROM photo_upload_sessions WHERE photo_id = $1
+	`, photoID).Scan(&session.PhotoID, &session.GroupID, &session.UserID, &session.Completed)
+	if err != nil {
+		return nil, fmt.Errorf("get upload session: %w", err)
+	}
+	if session.GroupID != groupID || session.UserID != userID {
+		return nil, errors.New("upload session belongs to another user or group")
+	}
+	return session, nil
+}
+
+func (s *PhotoStore) GetUploadSession(ctx context.Context, photoID, groupID, userID string) (*PhotoUploadSession, error) {
+	session := &PhotoUploadSession{}
+	err := s.Pool.QueryRow(ctx, `
+		SELECT photo_id, group_id, user_id, completed_at IS NOT NULL
+		FROM photo_upload_sessions WHERE photo_id = $1 AND group_id = $2 AND user_id = $3
+	`, photoID, groupID, userID).Scan(&session.PhotoID, &session.GroupID, &session.UserID, &session.Completed)
+	if err != nil {
+		return nil, fmt.Errorf("get upload session: %w", err)
+	}
+	return session, nil
+}
+
+func (s *PhotoStore) MarkUploadSessionCompleted(ctx context.Context, photoID, groupID, userID string) error {
+	result, err := s.Pool.Exec(ctx, `
+		UPDATE photo_upload_sessions SET completed_at = COALESCE(completed_at, NOW())
+		WHERE photo_id = $1 AND group_id = $2 AND user_id = $3
+	`, photoID, groupID, userID)
+	if err != nil {
+		return fmt.Errorf("complete upload session: %w", err)
+	}
+	if result.RowsAffected() == 0 {
+		return errors.New("upload session not found")
+	}
+	return nil
 }
 
 type FaceEmbedding struct {
@@ -61,27 +119,49 @@ type FaceGroupOverview struct {
 	FailedPhotoIDs     []string    `json:"failed_photo_ids"`
 }
 
-func (s *PhotoStore) CreatePhoto(ctx context.Context, photo Photo) (*Photo, error) {
-	query := `
-	INSERT INTO photos (id, group_id, thumb_url, preview_url, original_key, status)
-	VALUES ($1, $2, $3, $4, $5, 'pending')
-	ON CONFLICT (id) DO UPDATE SET
-		thumb_url = EXCLUDED.thumb_url,
-		preview_url = EXCLUDED.preview_url,
-		original_key = EXCLUDED.original_key,
-		status = 'pending'
-	WHERE photos.group_id = EXCLUDED.group_id
-	RETURNING id, group_id, thumb_url, preview_url, original_key, status, created_at
-	`
-	var created Photo
-	err := s.Pool.QueryRow(ctx, query, photo.ID, photo.GroupID, photo.ThumbURL, photo.PreviewURL, photo.OriginalKey).Scan(
-		&created.ID, &created.GroupID, &created.ThumbURL, &created.PreviewURL, &created.OriginalKey, &created.Status, &created.CreatedAt,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("create photo: %w", err)
+func (s *PhotoStore) CreatePhoto(ctx context.Context, photo Photo) (*Photo, bool, error) {
+	const photoColumns = `id, group_id, thumb_url, preview_url, original_key, status, created_at`
+	var saved Photo
+	err := s.Pool.QueryRow(ctx, `
+		INSERT INTO photos (id, group_id, thumb_url, preview_url, original_key, status)
+		VALUES ($1, $2, $3, $4, $5, 'pending')
+		ON CONFLICT (id) DO NOTHING
+		RETURNING `+photoColumns,
+		photo.ID, photo.GroupID, photo.ThumbURL, photo.PreviewURL, photo.OriginalKey,
+	).Scan(&saved.ID, &saved.GroupID, &saved.ThumbURL, &saved.PreviewURL, &saved.OriginalKey, &saved.Status, &saved.CreatedAt)
+	if err == nil {
+		s.Cache.Clear()
+		return &saved, true, nil
 	}
-	s.Cache.Clear()
-	return &created, nil
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return nil, false, fmt.Errorf("create photo: %w", err)
+	}
+
+	// A failed upload or processing attempt may be retried with the same photo ID.
+	err = s.Pool.QueryRow(ctx, `
+		UPDATE photos
+		SET thumb_url = $3, preview_url = $4, original_key = $5, status = 'pending'
+		WHERE id = $1 AND group_id = $2 AND status = 'failed'
+		RETURNING `+photoColumns,
+		photo.ID, photo.GroupID, photo.ThumbURL, photo.PreviewURL, photo.OriginalKey,
+	).Scan(&saved.ID, &saved.GroupID, &saved.ThumbURL, &saved.PreviewURL, &saved.OriginalKey, &saved.Status, &saved.CreatedAt)
+	if err == nil {
+		s.Cache.Clear()
+		return &saved, true, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return nil, false, fmt.Errorf("retry photo: %w", err)
+	}
+
+	err = s.Pool.QueryRow(ctx, `SELECT `+photoColumns+` FROM photos WHERE id = $1`, photo.ID).
+		Scan(&saved.ID, &saved.GroupID, &saved.ThumbURL, &saved.PreviewURL, &saved.OriginalKey, &saved.Status, &saved.CreatedAt)
+	if err != nil {
+		return nil, false, fmt.Errorf("get existing photo: %w", err)
+	}
+	if saved.GroupID != photo.GroupID {
+		return nil, false, errors.New("photo ID belongs to another group")
+	}
+	return &saved, false, nil
 }
 
 func (s *PhotoStore) GetPhotoByID(ctx context.Context, id string) (*Photo, error) {
@@ -181,6 +261,9 @@ func (s *PhotoStore) DeletePhotoForUser(ctx context.Context, photoID, userID str
 	}
 	if err != nil {
 		return false, fmt.Errorf("delete photo: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM photo_upload_sessions WHERE photo_id = $1`, photoID); err != nil {
+		return false, fmt.Errorf("delete photo upload session: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `
 		DELETE FROM face_clusters fc

@@ -10,6 +10,7 @@ type PresignResponse = {
   thumb_url: string;
   preview_url: string;
   original_key: string;
+  completed_photo?: UploadedPhoto;
 };
 
 export type UploadedPhoto = {
@@ -22,7 +23,11 @@ export type UploadedPhoto = {
   created_at: string;
 };
 
-export async function uploadPhoto(file: File, groupId: string): Promise<UploadedPhoto> {
+export async function uploadPhoto(
+  file: File,
+  groupId: string,
+  photoId: string,
+): Promise<UploadedPhoto> {
   if (!supabase) throw new Error("Supabase is not configured");
   if (!file.type || file.size <= 0 || file.size > 10 * 1024 * 1024) {
     throw new Error("Choose a non-empty image no larger than 10 MB");
@@ -42,11 +47,13 @@ export async function uploadPhoto(file: File, groupId: string): Promise<Uploaded
     headers: { ...headers, "Content-Type": "application/json" },
     body: JSON.stringify({
       group_id: groupId,
+      photo_id: photoId,
       original_content_type: file.type,
       original_size: file.size,
     }),
   });
   const presign = await parseResponse<PresignResponse>(presignResponse);
+  if (presign.completed_photo) return presign.completed_photo;
 
   const uploads = [
     putFile(presign.thumb_upload_url, thumb, "image/webp"),

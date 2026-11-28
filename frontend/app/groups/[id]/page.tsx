@@ -6,12 +6,14 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabase";
-import { UploadedPhoto, uploadPhoto } from "../../../lib/uploadPhoto";
+import { uploadPhoto } from "../../../lib/uploadPhoto";
+import { loadUploads, removeUpload, saveUpload, StoredUpload } from "../../../lib/uploadQueue";
 
 type Group = { id: string; name: string; created_at: string; is_owner: boolean };
 type GroupMember = { user_id: string; email: string; is_owner: boolean };
@@ -35,6 +37,8 @@ type UploadItem = {
   id: string;
   name: string;
   photoId?: string;
+  file?: File;
+  userId?: string;
   state: "queued" | "uploading" | "processing" | "done" | "error";
   message?: string;
 };
@@ -42,6 +46,7 @@ type UploadItem = {
 const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 const maxFileSize = 10 * 1024 * 1024;
+const maxConcurrentPhotoUploads = 3;
 const faceCoverAspectRatio = 1.28;
 const targetFaceWidth = 0.62;
 const targetFaceHeight = 0.7;
@@ -122,6 +127,9 @@ export default function GroupGalleryPage() {
   const [error, setError] = useState("");
   const [uploads, setUploads] = useState<UploadItem[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [userId, setUserId] = useState("");
+  const [uploadQueueLoaded, setUploadQueueLoaded] = useState(false);
+  const [uploadQueueMessage, setUploadQueueMessage] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [members, setMembers] = useState<GroupMember[]>([]);
@@ -129,6 +137,9 @@ export default function GroupGalleryPage() {
   const [inviteBusy, setInviteBusy] = useState(false);
   const [memberBusy, setMemberBusy] = useState("");
   const [previewDimensions, setPreviewDimensions] = useState<Record<string, [number, number]>>({});
+  const uploadJobs = useRef<UploadItem[]>([]);
+  const activeUploadJobs = useRef(0);
+  const queuedOrRunningUploadIDs = useRef(new Set<string>());
 
   const activePhotoIDs = useMemo(
     () => new Set([...overview.pending_photo_ids, ...overview.processing_photo_ids]),
@@ -184,8 +195,9 @@ export default function GroupGalleryPage() {
       try {
         const { data, error: sessionError } = await supabase.auth.getSession();
         if (sessionError) throw sessionError;
-        const token = data.session?.access_token;
-        if (!token) {
+        const session = data.session;
+        const token = session?.access_token;
+        if (!session || !token) {
           router.replace("/");
           return;
         }
@@ -197,6 +209,7 @@ export default function GroupGalleryPage() {
         const groups = (await response.json()) as Group[];
         const currentGroup = groups.find((item) => item.id === groupId);
         if (!currentGroup) throw new Error("This group could not be found.");
+        setUserId(session.user.id);
         setGroup(currentGroup);
         if (currentGroup.is_owner) {
           const membersResponse = await fetch(
@@ -226,6 +239,79 @@ export default function GroupGalleryPage() {
   }, [groupId, loadOverview, router]);
 
   useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    setUploadQueueLoaded(false);
+    void loadUploads(userId, groupId)
+      .then(async (storedUploads) => {
+        if (cancelled) return;
+        const restored: UploadItem[] = storedUploads.map((stored) => ({
+          id: stored.id,
+          name: stored.name,
+          photoId: stored.photoId,
+          file: stored.file,
+          userId: stored.userId,
+          state: stored.state === "uploading" ? "queued" : stored.state,
+          message:
+            stored.state === "uploading" || stored.state === "queued"
+              ? "Waiting to resume upload…"
+              : stored.message,
+        }));
+        setUploads((current) => {
+          const knownIds = new Set(current.map((upload) => upload.id));
+          return [...current, ...restored.filter((upload) => !knownIds.has(upload.id))];
+        });
+        for (let index = 0; index < storedUploads.length; index++) {
+          const stored = storedUploads[index];
+          const item = restored[index];
+          if ((stored.state === "queued" || stored.state === "uploading") && stored.file) {
+            if (stored.state === "uploading") {
+              await saveUpload({ ...stored, state: "queued", message: undefined });
+            }
+            enqueueUpload({ ...item, state: "queued" });
+          } else if (stored.state === "queued" || stored.state === "uploading") {
+            const failed: UploadItem = {
+              ...item,
+              state: "error",
+              message: "The saved image is unavailable. Choose it again to upload.",
+            };
+            setUploads((current) =>
+              current.map((upload) => (upload.id === item.id ? failed : upload)),
+            );
+            await saveUpload({
+              ...stored,
+              state: "error",
+              file: undefined,
+              message: failed.message,
+            });
+          }
+        }
+        setUploadQueueLoaded(true);
+        pumpUploads();
+      })
+      .catch((storageError: unknown) => {
+        if (!cancelled) {
+          console.error("Could not restore photo upload queue", storageError);
+          setUploadQueueMessage(
+            "Could not access saved uploads. New photos may not resume after a refresh.",
+          );
+          setUploadQueueLoaded(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [groupId, userId]);
+
+  useEffect(() => {
+    for (const upload of uploads) {
+      if (upload.state === "done" && upload.userId) {
+        void removeUpload(`${upload.userId}:${groupId}:${upload.id}`).catch(() => undefined);
+      }
+    }
+  }, [groupId, uploads]);
+
+  useEffect(() => {
     if (activePhotoIDs.size === 0) return;
     const interval = window.setInterval(() => {
       void loadOverview().catch((pollError: unknown) => {
@@ -234,6 +320,136 @@ export default function GroupGalleryPage() {
     }, 3000);
     return () => window.clearInterval(interval);
   }, [activePhotoIDs, loadOverview]);
+
+  async function processUpload(upload: UploadItem) {
+    if (!upload.file || !upload.userId) {
+      setUploads((current) =>
+        current.map((item) =>
+          item.id === upload.id
+            ? {
+                ...item,
+                state: "error",
+                message: "The saved image is unavailable. Choose it again.",
+              }
+            : item,
+        ),
+      );
+      return;
+    }
+    const key = `${upload.userId}:${groupId}:${upload.id}`;
+    const stored: StoredUpload = {
+      key,
+      userId: upload.userId,
+      groupId,
+      id: upload.id,
+      name: upload.name,
+      file: upload.file,
+      photoId: upload.photoId ?? upload.id,
+      state: "uploading",
+    };
+    setUploads((current) =>
+      current.map((item) =>
+        item.id === upload.id
+          ? { ...item, state: "uploading", message: "Uploading originals and previews…" }
+          : item,
+      ),
+    );
+    try {
+      await saveUpload(stored);
+      const photo = await uploadPhoto(upload.file, groupId, stored.photoId);
+      const confirmed: StoredUpload = {
+        ...stored,
+        file: undefined,
+        photoId: photo.id,
+        state: "processing",
+        message: "Finding faces…",
+      };
+      await saveUpload(confirmed);
+      setUploads((current) =>
+        current.map((item) =>
+          item.id === upload.id
+            ? {
+                ...item,
+                file: undefined,
+                photoId: photo.id,
+                state: "processing",
+                message: "Finding faces…",
+              }
+            : item,
+        ),
+      );
+      setOverview((current) => ({
+        ...current,
+        pending_photo_ids: [...new Set([...current.pending_photo_ids, photo.id])],
+      }));
+    } catch (uploadError) {
+      const message =
+        uploadError instanceof Error ? uploadError.message : "Could not upload this photo.";
+      setUploads((current) =>
+        current.map((item) =>
+          item.id === upload.id ? { ...item, state: "error", message } : item,
+        ),
+      );
+      try {
+        await saveUpload({ ...stored, state: "error", message });
+      } catch {
+        // The visible error still lets the user know this item needs attention.
+      }
+    }
+  }
+
+  function enqueueUpload(upload: UploadItem) {
+    if (queuedOrRunningUploadIDs.current.has(upload.id)) return;
+    queuedOrRunningUploadIDs.current.add(upload.id);
+    uploadJobs.current.push(upload);
+  }
+
+  function pumpUploads() {
+    while (activeUploadJobs.current < maxConcurrentPhotoUploads && uploadJobs.current.length > 0) {
+      const upload = uploadJobs.current.shift();
+      if (!upload) break;
+      activeUploadJobs.current += 1;
+      setUploading(true);
+      void processUpload(upload).finally(() => {
+        activeUploadJobs.current -= 1;
+        queuedOrRunningUploadIDs.current.delete(upload.id);
+        if (activeUploadJobs.current === 0 && uploadJobs.current.length === 0) {
+          setUploading(false);
+          void loadOverview().catch(() => undefined);
+        }
+        pumpUploads();
+      });
+    }
+  }
+
+  async function retryUpload(upload: UploadItem) {
+    if (!upload.file || !upload.userId || queuedOrRunningUploadIDs.current.has(upload.id)) return;
+    const queued = { ...upload, state: "queued" as const, message: "Waiting to upload…" };
+    setUploads((current) => current.map((item) => (item.id === upload.id ? queued : item)));
+    try {
+      await saveUpload({
+        key: `${upload.userId}:${groupId}:${upload.id}`,
+        userId: upload.userId,
+        groupId,
+        id: upload.id,
+        name: upload.name,
+        file: upload.file,
+        photoId: upload.photoId ?? upload.id,
+        state: "queued",
+      });
+    } catch (storageError) {
+      setUploads((current) =>
+        current.map((item) =>
+          item.id === upload.id
+            ? { ...item, state: "error", message: "Could not save this photo for upload recovery." }
+            : item,
+        ),
+      );
+      return;
+    }
+    enqueueUpload(queued);
+    pumpUploads();
+  }
 
   async function handleFilesSelected(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
@@ -257,7 +473,7 @@ export default function GroupGalleryPage() {
           state: "error",
           message: "Image must be no larger than 10 MB.",
         };
-      return { id, name: file.name, state: "queued" };
+      return { id, name: file.name, file, userId, state: "queued" };
     });
     setUploads((current) => [...current, ...initial]);
     const valid = jobs.filter(
@@ -265,47 +481,39 @@ export default function GroupGalleryPage() {
     );
     if (!valid.length) return;
 
-    setUploading(true);
-    for (const { id, file } of valid) {
-      setUploads((current) =>
-        current.map((upload) =>
-          upload.id === id
-            ? { ...upload, state: "uploading", message: "Uploading originals and previews…" }
-            : upload,
-        ),
-      );
-      try {
-        const photo: UploadedPhoto = await uploadPhoto(file, groupId);
-        setUploads((current) =>
-          current.map((upload) =>
-            upload.id === id
-              ? { ...upload, photoId: photo.id, state: "processing", message: "Finding faces…" }
-              : upload,
-          ),
-        );
-        setOverview((current) => ({
-          ...current,
-          pending_photo_ids: [...new Set([...current.pending_photo_ids, photo.id])],
-        }));
-      } catch (uploadError) {
-        setUploads((current) =>
-          current.map((upload) =>
-            upload.id === id
-              ? {
-                  ...upload,
-                  state: "error",
-                  message:
-                    uploadError instanceof Error
-                      ? uploadError.message
-                      : "Could not upload this photo.",
-                }
-              : upload,
-          ),
-        );
-      }
-    }
-    setUploading(false);
-    void loadOverview().catch(() => undefined);
+    await Promise.all(
+      valid.map(async ({ id, file }) => {
+        const stored: StoredUpload = {
+          key: `${userId}:${groupId}:${id}`,
+          userId,
+          groupId,
+          id,
+          name: file.name,
+          file,
+          photoId: id,
+          state: "queued",
+        };
+        try {
+          await saveUpload(stored);
+          enqueueUpload({ id, name: file.name, file, userId, state: "queued" });
+        } catch {
+          setUploads((current) =>
+            current.map((item) =>
+              item.id === id
+                ? {
+                    ...item,
+                    file: undefined,
+                    state: "error",
+                    message:
+                      "Could not save this photo in browser storage. Choose it again to upload.",
+                  }
+                : item,
+            ),
+          );
+        }
+      }),
+    );
+    pumpUploads();
   }
 
   async function signOut() {
@@ -445,13 +653,17 @@ export default function GroupGalleryPage() {
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   aria-label="Choose photos to add to this group"
-                  disabled={uploading || deleting}
+                  disabled={uploading || deleting || !uploadQueueLoaded}
                   multiple
                   onChange={handleFilesSelected}
                 />
                 <label className="primary-button gallery-add-button" htmlFor="gallery-file-input">
                   <span aria-hidden="true">＋</span>{" "}
-                  {uploading ? "Uploading photos…" : "Add photos"}
+                  {!uploadQueueLoaded
+                    ? "Preparing uploads…"
+                    : uploading
+                      ? "Uploading photos…"
+                      : "Add photos"}
                 </label>
                 <p>JPEG, PNG, or WebP · up to 10 MB each</p>
                 {group.is_owner && (
@@ -516,6 +728,11 @@ export default function GroupGalleryPage() {
                 {deleteError}
               </p>
             )}
+            {uploadQueueMessage && (
+              <p className="processing-error" role="status">
+                {uploadQueueMessage}
+              </p>
+            )}
             {overview.failed_photo_ids.length > 0 && (
               <p className="processing-error" role="status">
                 {overview.failed_photo_ids.length}{" "}
@@ -532,7 +749,14 @@ export default function GroupGalleryPage() {
                 {uploads.map((upload) => (
                   <li className={`upload-queue-item upload-${upload.state}`} key={upload.id}>
                     <span className="upload-queue-name">{upload.name}</span>
-                    <span className="upload-queue-status">{upload.message ?? upload.state}</span>
+                    <span className="upload-queue-status">
+                      {upload.message ?? upload.state}
+                      {upload.state === "error" && upload.file && upload.userId && (
+                        <button type="button" onClick={() => void retryUpload(upload)}>
+                          Retry
+                        </button>
+                      )}
+                    </span>
                   </li>
                 ))}
               </ul>

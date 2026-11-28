@@ -26,18 +26,20 @@ type UploadHandler struct {
 
 type presignRequest struct {
 	GroupID             string `json:"group_id"`
+	PhotoID             string `json:"photo_id"`
 	OriginalContentType string `json:"original_content_type"`
 	OriginalSize        int64  `json:"original_size"`
 }
 
 type presignResponse struct {
-	PhotoID           string `json:"photo_id"`
-	ThumbUploadURL    string `json:"thumb_upload_url"`
-	PreviewUploadURL  string `json:"preview_upload_url"`
-	OriginalUploadURL string `json:"original_upload_url"`
-	ThumbURL          string `json:"thumb_url"`
-	PreviewURL        string `json:"preview_url"`
-	OriginalKey       string `json:"original_key"`
+	PhotoID           string       `json:"photo_id"`
+	ThumbUploadURL    string       `json:"thumb_upload_url"`
+	PreviewUploadURL  string       `json:"preview_upload_url"`
+	OriginalUploadURL string       `json:"original_upload_url"`
+	ThumbURL          string       `json:"thumb_url"`
+	PreviewURL        string       `json:"preview_url"`
+	OriginalKey       string       `json:"original_key"`
+	CompletedPhoto    *store.Photo `json:"completed_photo,omitempty"`
 }
 
 type completeRequest struct {
@@ -88,12 +90,38 @@ func (h *UploadHandler) PresignUploads(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	photoID := uuid.NewString()
+	if strings.TrimSpace(req.PhotoID) != "" {
+		parsedPhotoID, err := uuid.Parse(strings.TrimSpace(req.PhotoID))
+		if err != nil {
+			http.Error(w, "Invalid photo_id", http.StatusBadRequest)
+			return
+		}
+		photoID = parsedPhotoID.String()
+	}
+	session, err := h.Photos.GetOrCreateUploadSession(r.Context(), photoID, req.GroupID, userID)
+	if err != nil {
+		http.Error(w, "Upload ID cannot be reused", http.StatusConflict)
+		return
+	}
+	if session.Completed {
+		photo, err := h.Photos.GetPhotoByID(r.Context(), photoID)
+		if err != nil {
+			http.Error(w, "Completed photo could not be found", http.StatusConflict)
+			return
+		}
+		writeJSON(w, http.StatusOK, presignResponse{PhotoID: photoID, CompletedPhoto: photo})
+		return
+	}
 	thumbPut, previewPut, originalPut, thumbURL, previewURL, originalKey, err := h.Storage.PresignImageUploads(r.Context(), req.GroupID, photoID, ext, req.OriginalContentType, req.OriginalSize)
 	if err != nil {
 		http.Error(w, "Failed to create upload URLs", http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, http.StatusOK, presignResponse{photoID, thumbPut, previewPut, originalPut, thumbURL, previewURL, originalKey})
+	writeJSON(w, http.StatusOK, presignResponse{
+		PhotoID: photoID, ThumbUploadURL: thumbPut, PreviewUploadURL: previewPut,
+		OriginalUploadURL: originalPut, ThumbURL: thumbURL, PreviewURL: previewURL,
+		OriginalKey: originalKey,
+	})
 }
 
 func (h *UploadHandler) CompleteUpload(w http.ResponseWriter, r *http.Request) {
@@ -127,14 +155,40 @@ func (h *UploadHandler) CompleteUpload(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Upload metadata does not match photo_id and group_id", http.StatusBadRequest)
 		return
 	}
-	photo, err := h.Photos.CreatePhoto(r.Context(), store.Photo{ID: photoID.String(), GroupID: groupID.String(), ThumbURL: req.ThumbURL, PreviewURL: req.PreviewURL, OriginalKey: req.OriginalKey})
+	session, err := h.Photos.GetUploadSession(r.Context(), photoID.String(), groupID.String(), userID)
+	if err != nil {
+		http.Error(w, "Upload session not found", http.StatusNotFound)
+		return
+	}
+	if session.Completed {
+		photo, err := h.Photos.GetPhotoByID(r.Context(), photoID.String())
+		if err != nil {
+			http.Error(w, "Completed photo could not be found", http.StatusNotFound)
+			return
+		}
+		writeJSON(w, http.StatusAccepted, photo)
+		return
+	}
+	photo, shouldEnqueue, err := h.Photos.CreatePhoto(r.Context(), store.Photo{ID: photoID.String(), GroupID: groupID.String(), ThumbURL: req.ThumbURL, PreviewURL: req.PreviewURL, OriginalKey: req.OriginalKey})
 	if err != nil {
 		http.Error(w, "Failed to save photo", http.StatusInternalServerError)
+		return
+	}
+	if !shouldEnqueue {
+		if err := h.Photos.MarkUploadSessionCompleted(r.Context(), photoID.String(), groupID.String(), userID); err != nil {
+			http.Error(w, "Failed to finalize upload session", http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, http.StatusAccepted, photo)
 		return
 	}
 	job := services.ImageJob{GroupID: photo.GroupID, PhotoID: photo.ID, PreviewURL: photo.PreviewURL}
 	select {
 	case h.WorkerPool.JobQueue <- job:
+		if err := h.Photos.MarkUploadSessionCompleted(r.Context(), photoID.String(), groupID.String(), userID); err != nil {
+			http.Error(w, "Failed to finalize upload session", http.StatusInternalServerError)
+			return
+		}
 		writeJSON(w, http.StatusAccepted, photo)
 	default:
 		if err := h.Photos.SetPhotoStatus(r.Context(), photo.ID, store.PhotoStatusFailed); err != nil {
