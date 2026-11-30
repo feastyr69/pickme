@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { animate } from "animejs";
 import GroupHeader from "../../components/GroupHeader";
+import { LoadingLabel, Skeleton } from "../../components/Loading";
 import { supabase } from "../../lib/supabase";
 
 type Group = { id: string; name: string; created_at: string; is_owner: boolean };
@@ -75,21 +76,26 @@ export default function GroupsPage() {
       setLoading(false);
       return;
     }
-    supabase.auth.getSession().then(({ data }) => {
-      const accessToken = data.session?.access_token;
-      if (!accessToken) {
-        router.replace("/");
-        return;
-      }
-      setToken(accessToken);
-      fetch(`${api}/api/groups`, { headers: { Authorization: `Bearer ${accessToken}` } })
-        .then(async (response) => {
-          if (!response.ok) throw new Error(await response.text());
-          setGroups(await response.json());
-        })
-        .catch((err) => setError(err.message))
-        .finally(() => setLoading(false));
-    });
+    void supabase.auth
+      .getSession()
+      .then(async ({ data, error: sessionError }) => {
+        if (sessionError) throw sessionError;
+        const accessToken = data.session?.access_token;
+        if (!accessToken) {
+          router.replace("/");
+          return;
+        }
+        setToken(accessToken);
+        const response = await fetch(`${api}/api/groups`, {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        if (!response.ok) throw new Error((await response.text()) || "Could not load groups.");
+        setGroups((await response.json()) as Group[]);
+      })
+      .catch((loadError: unknown) => {
+        setError(loadError instanceof Error ? loadError.message : "Could not load groups.");
+      })
+      .finally(() => setLoading(false));
   }, [router]);
 
   async function createGroup(event: FormEvent) {
@@ -148,10 +154,16 @@ export default function GroupsPage() {
                 A little place for everyone to share the moments worth keeping.
               </p>
             </div>
-            <p className="ios-group-count shrink-0 text-sm font-medium text-[#7b828a]">
-              {loading
-                ? "Loading your spaces"
-                : `${groups.length} ${groups.length === 1 ? "group" : "groups"}`}
+            <p
+              className="ios-group-count shrink-0 text-sm font-medium text-[#7b828a]"
+              role={loading ? "status" : undefined}
+              aria-busy={loading}
+            >
+              {loading ? (
+                <LoadingLabel>Loading groups</LoadingLabel>
+              ) : (
+                `${groups.length} ${groups.length === 1 ? "group" : "groups"}`
+              )}
             </p>
           </div>
         </motion.div>
@@ -186,10 +198,17 @@ export default function GroupsPage() {
             className="ios-primary-button mt-3 inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-[16px] bg-[#1f8058] px-5 text-[15px] font-semibold text-white shadow-[0_6px_16px_rgba(31,128,88,0.18)] transition-colors hover:bg-[#196f4c] disabled:cursor-wait disabled:opacity-65 sm:mt-0 sm:w-auto"
             type="submit"
             disabled={creating || !token}
+            aria-busy={creating}
             whileTap={shouldReduceMotion ? undefined : { scale: 0.98 }}
           >
-            {creating ? "Creating…" : "Create group"}
-            {!creating && <AddGlyph className="size-[18px]" />}
+            {creating ? (
+              <LoadingLabel>Creating group…</LoadingLabel>
+            ) : (
+              <>
+                Create group
+                <AddGlyph className="size-[18px]" />
+              </>
+            )}
           </motion.button>
         </motion.form>
 
@@ -212,9 +231,19 @@ export default function GroupsPage() {
             className="ios-loading mt-9 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
             role="status"
             aria-label="Loading your groups"
+            aria-busy="true"
           >
             {[0, 1, 2].map((item) => (
-              <div className="h-[190px] animate-pulse rounded-[24px] bg-white" key={item} />
+              <div
+                className="min-h-[196px] rounded-[24px] border border-black/[0.055] bg-white p-5 shadow-[0_8px_26px_rgba(22,33,28,0.025)] sm:p-6"
+                key={item}
+                aria-hidden="true"
+              >
+                <Skeleton className="size-[46px] rounded-[16px]" />
+                <Skeleton className="mt-5 h-5 w-2/3 rounded-md" />
+                <Skeleton className="mt-2 h-4 w-24 rounded-md" />
+                <Skeleton className="mt-6 h-3 w-32 rounded-md" />
+              </div>
             ))}
           </div>
         ) : groups.length === 0 ? (

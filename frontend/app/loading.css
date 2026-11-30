@@ -1,0 +1,37 @@
+.ui-skeleton {
+  display: block;
+  overflow: hidden;
+  background-color: #e9eeeb;
+  background-image: linear-gradient(100deg, transparent 18%, #ffffffb8 48%, transparent 78%);
+  background-size: 220% 100%;
+  animation: ui-skeleton-shimmer 1.65s ease-in-out infinite;
+}
+
+.ui-spinner {
+  display: inline-block;
+  animation: ui-spinner-rotate 0.85s linear infinite;
+}
+
+@keyframes ui-skeleton-shimmer {
+  to {
+    background-position: -220% 0;
+  }
+}
+
+@keyframes ui-spinner-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-skeleton {
+    animation: none;
+    background-image: none;
+  }
+
+  .ui-spinner {
+    animation: none;
+    opacity: 0.75;
+  }
+}
