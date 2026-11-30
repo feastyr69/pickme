@@ -205,6 +205,8 @@
 }
 
 .group-drawer-panel .group-drawer-header h2 {
+  max-width: 310px;
+  overflow-wrap: anywhere;
   font:
     700 1.65rem / 1.15 -apple-system,
     BlinkMacSystemFont,
@@ -246,20 +248,44 @@
 
 .group-drawer-panel .group-drawer-actions {
   display: grid;
-  gap: 8px;
-  padding: 20px 0;
-  border-bottom: 1px solid #e5ebe7;
+  gap: 14px;
+  margin-top: 22px;
+  padding: 18px;
+  border: 1px solid #e4ece7;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 6px 20px #16211c08;
+}
+
+.group-drawer-panel .group-drawer-invite-copy h3 {
+  margin: 0;
+  color: #26372e;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.group-drawer-panel .group-drawer-invite-copy p {
+  margin: 5px 0 0;
+  color: #68766e;
+  font-size: 13px;
+  line-height: 1.45;
 }
 
 .group-drawer-panel .group-drawer-actions .primary-button {
+  display: flex;
   width: 100%;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   border-radius: 14px;
 }
 
-.group-drawer-panel .group-drawer-actions .danger-button {
-  min-height: 44px;
-  margin: 0;
-  text-align: center;
+.group-drawer-panel .group-drawer-actions .primary-button span {
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1;
 }
 
 .group-drawer-panel .group-drawer-member-heading {
@@ -267,24 +293,85 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 22px 0 12px;
+  padding: 24px 0 12px;
 }
 
 .group-drawer-panel .group-drawer-member-heading h3 {
   margin: 0;
-  color: #56635c;
-  font-size: 12px;
-  font-weight: 750;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  color: #34453c;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .group-drawer-panel .member-list {
-  border-color: #0000000d;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid #e4eae6;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 5px 18px #16211c06;
 }
 
 .group-drawer-panel .member-list li {
-  min-height: 56px;
+  min-height: 68px;
+  padding: 10px 12px;
+}
+
+.group-drawer-panel .member-list li + li {
+  border-top: 1px solid #edf0ee;
+}
+
+.group-drawer-panel .group-drawer-danger-zone {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: auto;
+  padding: 22px 0 max(4px, env(safe-area-inset-bottom));
+  border-top: 1px solid #e2e7e3;
+}
+
+.group-drawer-panel .group-drawer-danger-zone h3 {
+  margin: 0;
+  color: #8a302b;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.group-drawer-panel .group-drawer-danger-zone p {
+  margin: 5px 0 0;
+  color: #6d7771;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.group-drawer-panel .group-drawer-danger-zone .error {
+  grid-column: 1 / -1;
+}
+
+.group-drawer-panel .group-drawer-delete-button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #ecc5c0;
+  border-radius: 12px;
+  background: #fff8f7;
+  color: #9b3028;
+  font-size: 13px;
+  font-weight: 700;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.group-drawer-panel .group-drawer-delete-button:hover:not(:disabled) {
+  border-color: #dfa39c;
+  background: #fff0ed;
+}
+
+.group-drawer-panel .group-drawer-delete-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
 }
 
 .group-drawer-panel .member-identity {
@@ -490,7 +577,7 @@
   .ios-group-page .group-panel-trigger {
     width: auto;
     min-height: 44px;
-    align-self: flex-start;
+    align-self: flex-end;
     justify-content: flex-start;
     padding: 0 12px;
   }

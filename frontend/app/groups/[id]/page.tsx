@@ -876,9 +876,9 @@ export default function GroupGalleryPage() {
                       >
                         <div className="group-drawer-header">
                           <div>
-                            <p className="eyebrow">GROUP ACCESS</p>
-                            <h2 id="group-drawer-title">Group</h2>
-                            <p>{group.name}</p>
+                            <p className="eyebrow">GROUP DETAILS</p>
+                            <h2 id="group-drawer-title">{group.name}</h2>
+                            <p>Members and sharing</p>
                           </div>
                           <button
                             ref={groupPanelCloseRef}
@@ -895,6 +895,10 @@ export default function GroupGalleryPage() {
 
                         {group.is_owner && (
                           <div className="group-drawer-actions">
+                            <div className="group-drawer-invite-copy">
+                              <h3>Invite people</h3>
+                              <p>Copy a link to share this group.</p>
+                            </div>
                             <motion.button
                               className="primary-button invite-create-button"
                               type="button"
@@ -902,24 +906,12 @@ export default function GroupGalleryPage() {
                               onClick={() => void copyCurrentInviteLink()}
                               whileTap={shouldReduceMotion ? undefined : { scale: 0.98 }}
                             >
-                              {inviteBusy ? "Preparing invite…" : "Invite people"}
+                              <span aria-hidden="true">＋</span>
+                              {inviteBusy ? "Preparing link…" : "Create invite link"}
                             </motion.button>
-                            <button
-                              className="danger-button"
-                              type="button"
-                              disabled={deleting || uploading}
-                              onClick={() => void deleteGroup()}
-                            >
-                              {deleting ? "Deleting group…" : "Delete group"}
-                            </button>
                           </div>
                         )}
 
-                        {deleteError && (
-                          <p className="error" role="alert">
-                            {deleteError}
-                          </p>
-                        )}
                         {membershipError && (
                           <p
                             className={
@@ -935,7 +927,7 @@ export default function GroupGalleryPage() {
 
                         <div className="group-drawer-member-heading">
                           <h3>Members</h3>
-                          <span>{members.length}</span>
+                          <span aria-label={`${members.length} members`}>{members.length}</span>
                         </div>
                         <ul className="member-list" aria-label="Group members">
                           {members.map((member) => (
@@ -969,6 +961,28 @@ export default function GroupGalleryPage() {
                             </li>
                           ))}
                         </ul>
+
+                        {group.is_owner && (
+                          <div className="group-drawer-danger-zone">
+                            <div>
+                              <h3>Delete group</h3>
+                              <p>Delete this group and its photos permanently.</p>
+                            </div>
+                            <button
+                              className="group-drawer-delete-button"
+                              type="button"
+                              disabled={deleting || uploading}
+                              onClick={() => void deleteGroup()}
+                            >
+                              {deleting ? "Deleting…" : "Delete group"}
+                            </button>
+                            {deleteError && (
+                              <p className="error" role="alert">
+                                {deleteError}
+                              </p>
+                            )}
+                          </div>
+                        )}
                       </motion.aside>
                     </motion.div>
                   )}
