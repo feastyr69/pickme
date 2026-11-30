@@ -835,7 +835,7 @@ export default function GroupGalleryPage() {
             )}
 
             <motion.div
-              className="collection-grid ios-collection-grid"
+              className="collection-grid ios-collection-grid max-[520px]:gap-y-0!"
               aria-label="Photo collections"
               role="group"
               initial="hidden"
@@ -896,7 +896,7 @@ export default function GroupGalleryPage() {
                       aria-label={`${face.photo_count} ${face.photo_count === 1 ? "photo" : "photos"} with this face`}
                     >
                       <div
-                        className="collection-cover face-cover max-[520px]:mx-auto! max-[520px]:mt-2! max-[520px]:w-[min(calc(100%_-_16px),_160px)]! max-[520px]:aspect-square!"
+                        className="collection-cover face-cover max-[520px]:mx-auto! max-[520px]:mt-0! max-[520px]:w-[min(calc(100%_-_16px),_160px)]! max-[520px]:aspect-square!"
                         style={{ clipPath: getFaceBlobClipPath(face.id) }}
                       >
                         <img
@@ -913,8 +913,8 @@ export default function GroupGalleryPage() {
                           style={imageStyle}
                         />
                       </div>
-                      <div className="collection-card-copy max-[520px]:px-1.5! max-[520px]:pt-1! max-[520px]:pb-1.5!">
-                        <h2 className="max-[520px]:overflow-hidden! max-[520px]:text-xs! max-[520px]:leading-4! max-[520px]:tracking-[-0.01em]! max-[520px]:text-ellipsis! max-[520px]:whitespace-nowrap!">
+                      <div className="collection-card-copy max-[520px]:px-1.5! max-[520px]:pt-0.5! max-[520px]:pb-1!">
+                        <h2 className="max-[520px]:mb-0! max-[520px]:overflow-hidden! max-[520px]:text-xs! max-[520px]:leading-4! max-[520px]:tracking-[-0.01em]! max-[520px]:text-ellipsis! max-[520px]:whitespace-nowrap!">
                           {face.photo_count} {face.photo_count === 1 ? "photo" : "photos"}
                         </h2>
                       </div>
