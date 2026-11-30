@@ -11,6 +11,8 @@ import {
 } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import GroupHeader from "../../../components/GroupHeader";
 import { supabase } from "../../../lib/supabase";
 import { uploadPhoto } from "../../../lib/uploadPhoto";
 import { loadUploads, removeUpload, saveUpload, StoredUpload } from "../../../lib/uploadQueue";
@@ -121,6 +123,7 @@ export default function GroupGalleryPage() {
   const params = useParams<{ id: string }>();
   const groupId = params.id;
   const router = useRouter();
+  const shouldReduceMotion = useReducedMotion();
   const [group, setGroup] = useState<Group | null>(null);
   const [overview, setOverview] = useState<Overview>(emptyOverview);
   const [loading, setLoading] = useState(true);
@@ -608,16 +611,15 @@ export default function GroupGalleryPage() {
   const processingCount = activePhotoIDs.size;
 
   return (
-    <main className="groups-shell">
-      <header className="topbar">
-        <Link className="brand" href="/groups" aria-label="pickME groups">
-          pick<span>ME</span>
-        </Link>
-        <button className="text-button" onClick={signOut} type="button">
-          Sign out
-        </button>
-      </header>
-      <section className="gallery-content" aria-labelledby="gallery-title">
+    <main className="groups-shell ios-group-page">
+      <GroupHeader href="/groups" onSignOut={signOut} />
+      <motion.section
+        className="gallery-content"
+        aria-labelledby="gallery-title"
+        initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: shouldReduceMotion ? 0 : 0.34, ease: [0.22, 1, 0.36, 1] }}
+      >
         <Link className="back-link" href="/groups">
           <span aria-hidden="true">←</span> All groups
         </Link>
@@ -635,7 +637,15 @@ export default function GroupGalleryPage() {
           </div>
         ) : group ? (
           <>
-            <div className="gallery-heading">
+            <motion.div
+              className="gallery-heading"
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: shouldReduceMotion ? 0 : 0.3,
+                delay: shouldReduceMotion ? 0 : 0.04,
+              }}
+            >
               <div>
                 <p className="eyebrow">YOUR SHARED MOMENTS</p>
                 <h1 id="gallery-title">{group.name}</h1>
@@ -657,14 +667,22 @@ export default function GroupGalleryPage() {
                   multiple
                   onChange={handleFilesSelected}
                 />
-                <label className="primary-button gallery-add-button" htmlFor="gallery-file-input">
+                <motion.label
+                  className="primary-button gallery-add-button"
+                  htmlFor="gallery-file-input"
+                  whileTap={
+                    shouldReduceMotion
+                      ? undefined
+                      : { scale: 0.98, transition: { type: "spring", stiffness: 500, damping: 32 } }
+                  }
+                >
                   <span aria-hidden="true">＋</span>{" "}
                   {!uploadQueueLoaded
                     ? "Preparing uploads…"
                     : uploading
                       ? "Uploading photos…"
                       : "Add photos"}
-                </label>
+                </motion.label>
                 <p>JPEG, PNG, or WebP · up to 10 MB each</p>
                 {group.is_owner && (
                   <button
@@ -677,24 +695,41 @@ export default function GroupGalleryPage() {
                   </button>
                 )}
               </div>
-            </div>
+            </motion.div>
 
             {group.is_owner && (
-              <section className="member-management" aria-labelledby="members-title">
+              <motion.section
+                className="member-management"
+                aria-labelledby="members-title"
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: shouldReduceMotion ? 0 : 0.3,
+                  delay: shouldReduceMotion ? 0 : 0.08,
+                }}
+              >
                 <div className="member-management-heading">
                   <div>
                     <p className="eyebrow">GROUP ACCESS</p>
                     <h2 id="members-title">Members</h2>
                     <p>Members can view, upload, and download photos. You control this group.</p>
                   </div>
-                  <button
+                  <motion.button
                     className="primary-button invite-create-button"
                     type="button"
                     disabled={inviteBusy}
                     onClick={() => void copyCurrentInviteLink()}
+                    whileTap={
+                      shouldReduceMotion
+                        ? undefined
+                        : {
+                            scale: 0.98,
+                            transition: { type: "spring", stiffness: 500, damping: 32 },
+                          }
+                    }
                   >
                     {inviteBusy ? "Preparing invite…" : "Invite"}
-                  </button>
+                  </motion.button>
                 </div>
                 {membershipError && (
                   <p className="error" role="alert">
@@ -708,19 +743,27 @@ export default function GroupGalleryPage() {
                       {member.is_owner ? (
                         <span className="member-role">Owner</span>
                       ) : (
-                        <button
+                        <motion.button
                           className="member-remove-button"
                           type="button"
                           disabled={memberBusy === member.user_id}
                           onClick={() => void removeMember(member)}
+                          whileTap={
+                            shouldReduceMotion
+                              ? undefined
+                              : {
+                                  scale: 0.98,
+                                  transition: { type: "spring", stiffness: 500, damping: 32 },
+                                }
+                          }
                         >
                           {memberBusy === member.user_id ? "Removing…" : "Remove"}
-                        </button>
+                        </motion.button>
                       )}
                     </li>
                   ))}
                 </ul>
-              </section>
+              </motion.section>
             )}
 
             {deleteError && (
@@ -741,95 +784,189 @@ export default function GroupGalleryPage() {
               </p>
             )}
             {uploads.length > 0 && (
-              <ul
+              <motion.ul
                 className="upload-queue"
                 aria-label="Photo upload and processing status"
                 aria-live="polite"
+                layout={!shouldReduceMotion}
               >
-                {uploads.map((upload) => (
-                  <li className={`upload-queue-item upload-${upload.state}`} key={upload.id}>
-                    <span className="upload-queue-name">{upload.name}</span>
-                    <span className="upload-queue-status">
-                      {upload.message ?? upload.state}
-                      {upload.state === "error" && upload.file && upload.userId && (
-                        <button type="button" onClick={() => void retryUpload(upload)}>
-                          Retry
-                        </button>
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+                <AnimatePresence initial={false}>
+                  {uploads.map((upload) => (
+                    <motion.li
+                      className={`upload-queue-item upload-${upload.state}`}
+                      key={upload.id}
+                      layout={!shouldReduceMotion}
+                      initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                      transition={{
+                        duration: shouldReduceMotion ? 0 : 0.22,
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
+                    >
+                      <span className="upload-queue-name">{upload.name}</span>
+                      <span className="upload-queue-status">
+                        {upload.message ?? upload.state}
+                        {upload.state === "error" && upload.file && upload.userId && (
+                          <button type="button" onClick={() => void retryUpload(upload)}>
+                            Retry
+                          </button>
+                        )}
+                      </span>
+                    </motion.li>
+                  ))}
+                </AnimatePresence>
+              </motion.ul>
             )}
 
-            <div className="collection-grid" aria-label="Photo collections">
+            <motion.div
+              className="collection-grid ios-collection-grid"
+              aria-label="Photo collections"
+              role="group"
+              initial="hidden"
+              animate="show"
+              variants={{
+                hidden: {},
+                show: {
+                  transition: {
+                    staggerChildren: shouldReduceMotion ? 0 : 0.045,
+                    delayChildren: shouldReduceMotion ? 0 : 0.07,
+                  },
+                },
+              }}
+            >
               {overview.face_groups.map((face) => {
                 const [width = 0, height = 0] = previewDimensions[face.id] ?? [];
                 const imageStyle = getFaceCoverStyle(face.bbox, width, height);
                 return (
-                  <Link
-                    className="collection-card"
-                    href={`/groups/${encodeURIComponent(groupId)}/gallery/${encodeURIComponent(face.id)}`}
+                  <motion.div
                     key={face.id}
+                    className="ios-collection-motion-wrap"
+                    variants={{
+                      hidden: { opacity: 0, y: shouldReduceMotion ? 0 : 10 },
+                      show: { opacity: 1, y: 0 },
+                    }}
+                    transition={{
+                      duration: shouldReduceMotion ? 0 : 0.25,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                    whileHover={
+                      shouldReduceMotion
+                        ? undefined
+                        : { y: -3, transition: { type: "spring", stiffness: 360, damping: 30 } }
+                    }
+                    whileTap={
+                      shouldReduceMotion
+                        ? undefined
+                        : {
+                            scale: 0.99,
+                            transition: { type: "spring", stiffness: 500, damping: 32 },
+                          }
+                    }
                   >
-                    <div className="collection-cover face-cover">
-                      <img
-                        src={face.preview_url}
-                        alt=""
-                        loading="lazy"
-                        onLoad={(event) => {
-                          const { naturalWidth, naturalHeight } = event.currentTarget;
-                          setPreviewDimensions((current) => ({
-                            ...current,
-                            [face.id]: [naturalWidth, naturalHeight],
-                          }));
-                        }}
-                        style={imageStyle}
-                      />
-                      <span className="collection-badge">{face.photo_count}</span>
-                    </div>
-                    <div className="collection-card-copy">
-                      <h2>{face.label}</h2>
-                      <p>
-                        {face.photo_count} {face.photo_count === 1 ? "photo" : "photos"}
-                      </p>
-                    </div>
-                  </Link>
+                    <Link
+                      className="collection-card"
+                      href={`/groups/${encodeURIComponent(groupId)}/gallery/${encodeURIComponent(face.id)}`}
+                    >
+                      <div className="collection-cover face-cover">
+                        <img
+                          src={face.preview_url}
+                          alt=""
+                          loading="lazy"
+                          onLoad={(event) => {
+                            const { naturalWidth, naturalHeight } = event.currentTarget;
+                            setPreviewDimensions((current) => ({
+                              ...current,
+                              [face.id]: [naturalWidth, naturalHeight],
+                            }));
+                          }}
+                          style={imageStyle}
+                        />
+                        <span className="collection-badge">{face.photo_count}</span>
+                      </div>
+                      <div className="collection-card-copy">
+                        <h2>{face.label}</h2>
+                        <p>
+                          {face.photo_count} {face.photo_count === 1 ? "photo" : "photos"}
+                        </p>
+                      </div>
+                    </Link>
+                  </motion.div>
                 );
               })}
               {overview.no_face_count > 0 && (
-                <Link
-                  className="collection-card"
-                  href={`/groups/${encodeURIComponent(groupId)}/gallery/no-faces`}
+                <motion.div
+                  className="ios-collection-motion-wrap"
+                  key="no-faces"
+                  variants={{
+                    hidden: { opacity: 0, y: shouldReduceMotion ? 0 : 10 },
+                    show: { opacity: 1, y: 0 },
+                  }}
+                  transition={{ duration: shouldReduceMotion ? 0 : 0.25, ease: [0.22, 1, 0.36, 1] }}
+                  whileHover={
+                    shouldReduceMotion
+                      ? undefined
+                      : { y: -3, transition: { type: "spring", stiffness: 360, damping: 30 } }
+                  }
+                  whileTap={
+                    shouldReduceMotion
+                      ? undefined
+                      : { scale: 0.99, transition: { type: "spring", stiffness: 500, damping: 32 } }
+                  }
                 >
-                  <div className="collection-cover no-face-cover">
-                    <span aria-hidden="true">◇</span>
-                    <span className="collection-badge">{overview.no_face_count}</span>
-                  </div>
-                  <div className="collection-card-copy">
-                    <h2>No faces</h2>
-                    <p>
-                      {overview.no_face_count} {overview.no_face_count === 1 ? "photo" : "photos"}
-                    </p>
-                  </div>
-                </Link>
+                  <Link
+                    className="collection-card"
+                    href={`/groups/${encodeURIComponent(groupId)}/gallery/no-faces`}
+                  >
+                    <div className="collection-cover no-face-cover">
+                      <span aria-hidden="true">◇</span>
+                      <span className="collection-badge">{overview.no_face_count}</span>
+                    </div>
+                    <div className="collection-card-copy">
+                      <h2>No faces</h2>
+                      <p>
+                        {overview.no_face_count} {overview.no_face_count === 1 ? "photo" : "photos"}
+                      </p>
+                    </div>
+                  </Link>
+                </motion.div>
               )}
               {overview.unprocessed_count > 0 && (
-                <Link
-                  className="collection-card"
-                  href={`/groups/${encodeURIComponent(groupId)}/gallery/unprocessed`}
+                <motion.div
+                  className="ios-collection-motion-wrap"
+                  key="unprocessed"
+                  variants={{
+                    hidden: { opacity: 0, y: shouldReduceMotion ? 0 : 10 },
+                    show: { opacity: 1, y: 0 },
+                  }}
+                  transition={{ duration: shouldReduceMotion ? 0 : 0.25, ease: [0.22, 1, 0.36, 1] }}
+                  whileHover={
+                    shouldReduceMotion
+                      ? undefined
+                      : { y: -3, transition: { type: "spring", stiffness: 360, damping: 30 } }
+                  }
+                  whileTap={
+                    shouldReduceMotion
+                      ? undefined
+                      : { scale: 0.99, transition: { type: "spring", stiffness: 500, damping: 32 } }
+                  }
                 >
-                  <div className="collection-cover unprocessed-cover">
-                    <span aria-hidden="true">…</span>
-                    <span className="collection-badge">{overview.unprocessed_count}</span>
-                  </div>
-                  <div className="collection-card-copy">
-                    <h2>Unprocessed</h2>
-                    <p>Older photos not face grouped</p>
-                  </div>
-                </Link>
+                  <Link
+                    className="collection-card"
+                    href={`/groups/${encodeURIComponent(groupId)}/gallery/unprocessed`}
+                  >
+                    <div className="collection-cover unprocessed-cover">
+                      <span aria-hidden="true">…</span>
+                      <span className="collection-badge">{overview.unprocessed_count}</span>
+                    </div>
+                    <div className="collection-card-copy">
+                      <h2>Unprocessed</h2>
+                      <p>Older photos not face grouped</p>
+                    </div>
+                  </Link>
+                </motion.div>
               )}
-            </div>
+            </motion.div>
             {overview.face_groups.length === 0 &&
               overview.no_face_count === 0 &&
               overview.unprocessed_count === 0 &&
@@ -849,7 +986,7 @@ export default function GroupGalleryPage() {
             )}
           </>
         ) : null}
-      </section>
+      </motion.section>
     </main>
   );
 }

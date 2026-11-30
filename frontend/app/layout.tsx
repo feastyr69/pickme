@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./styles.css";
+import "./group-ui.css";
 
 export const metadata: Metadata = {
   title: "pickME — Event photos together",

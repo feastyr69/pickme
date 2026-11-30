@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import GroupHeader from "../../../../../components/GroupHeader";
 import { supabase } from "../../../../../lib/supabase";
 
 type Photo = {
@@ -20,6 +22,7 @@ const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 export default function CollectionGalleryPage() {
   const { id: groupId, collectionId } = useParams<{ id: string; collectionId: string }>();
   const router = useRouter();
+  const shouldReduceMotion = useReducedMotion();
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [title, setTitle] = useState("Photo collection");
   const [activePhoto, setActivePhoto] = useState<Photo | null>(null);
@@ -191,141 +194,302 @@ export default function CollectionGalleryPage() {
   }
 
   return (
-    <main className="groups-shell">
-      <header className="topbar">
-        <Link className="brand" href="/groups" aria-label="pickME groups">
-          pick<span>ME</span>
+    <main className="ios-gallery-page min-h-screen bg-[#f4f5f7] text-[#17191d]">
+      <GroupHeader href="/groups" onSignOut={signOut} />
+      <section
+        className="ios-gallery-content mx-auto w-full max-w-[1240px] px-5 pb-20 pt-7 sm:px-8 sm:pt-10 lg:px-12"
+        aria-labelledby="gallery-title"
+      >
+        <Link
+          className="ios-back-link inline-flex min-h-11 items-center gap-2 rounded-full pr-3 text-[14px] font-semibold text-[#5c646d] transition-colors hover:text-[#177a52] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#23855d]"
+          href={`/groups/${encodeURIComponent(groupId)}`}
+        >
+          <span
+            className="grid size-8 place-items-center rounded-full bg-white text-[#5d656d] shadow-sm"
+            aria-hidden="true"
+          >
+            <svg
+              className="size-[17px]"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M16 10H4m6 6-6-6 6-6" />
+            </svg>
+          </span>
+          Back to group
         </Link>
-        <button className="text-button" onClick={signOut} type="button">
-          Sign out
-        </button>
-      </header>
-      <section className="gallery-content" aria-labelledby="gallery-title">
-        <Link className="back-link" href={`/groups/${encodeURIComponent(groupId)}`}>
-          <span aria-hidden="true">←</span> Back to group
-        </Link>
-        <div className="gallery-heading collection-heading">
+        <motion.div
+          className="ios-gallery-heading mb-7 mt-8 flex flex-col justify-between gap-5 sm:mb-9 sm:mt-10 sm:flex-row sm:items-end"
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: shouldReduceMotion ? 0 : 0.4, ease: [0.22, 1, 0.36, 1] }}
+        >
           <div>
-            <p className="eyebrow">PHOTO COLLECTION</p>
-            <h1 id="gallery-title">{title}</h1>
+            <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#78817c]">
+              Photo collection
+            </p>
+            <h1
+              id="gallery-title"
+              className="max-w-[800px] break-words text-[clamp(2.35rem,7vw,4rem)] font-bold leading-[1.04] tracking-[-0.065em]"
+            >
+              {title}
+            </h1>
             {!loading && !error && (
-              <p className="subtext">
+              <p className="mt-3 text-[15px] font-medium text-[#737a82]">
                 {photos.length} {photos.length === 1 ? "photo" : "photos"}
               </p>
             )}
           </div>
-        </div>
-        {downloadError && (
-          <p className="error" role="alert">
-            {downloadError}
-          </p>
-        )}
-        {loading ? (
-          <p className="state" role="status">
-            Loading photos…
-          </p>
-        ) : error ? (
-          <div className="gallery-error" role="alert">
-            <h2>Couldn’t load this collection</h2>
-            <p>{error}</p>
-          </div>
-        ) : photos.length === 0 ? (
-          <div className="gallery-empty">
-            <h2>No photos here yet</h2>
-            <p>New uploads will appear once they finish processing.</p>
-          </div>
-        ) : (
-          <div className="photo-gallery" aria-label={`${title} gallery`}>
-            {photos.map((photo) => (
-              <button
-                className="gallery-photo"
-                key={photo.id}
-                type="button"
-                onClick={() => {
-                  setActivePhoto(photo);
-                  setDownloadError("");
-                }}
-                aria-label={`View photo added ${new Date(photo.created_at).toLocaleDateString()}`}
+          {!loading && !error && photos.length > 0 && (
+            <span className="inline-flex min-h-10 w-fit items-center gap-2 rounded-full border border-black/[0.045] bg-white px-4 text-[13px] font-medium text-[#687079] shadow-sm">
+              <svg
+                aria-hidden="true"
+                className="size-4 text-[#328c62]"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
               >
-                <img
-                  src={photo.thumb_url}
-                  alt={`Photo added ${new Date(photo.created_at).toLocaleDateString()}`}
-                  loading="lazy"
-                  decoding="async"
-                />
-                <span className="gallery-photo-date">
-                  {new Date(photo.created_at).toLocaleDateString(undefined, {
-                    month: "short",
-                    day: "numeric",
-                    year: "numeric",
-                  })}
-                </span>
-              </button>
+                <rect x="3" y="3" width="14" height="14" rx="3" />
+                <circle cx="7" cy="7" r="1.2" />
+                <path d="m4 15 4-4 2.5 2.5 2-2L16 15" />
+              </svg>
+              Shared moments
+            </span>
+          )}
+        </motion.div>
+        <AnimatePresence initial={false}>
+          {downloadError && (
+            <motion.p
+              className="ios-gallery-error mb-5 rounded-2xl border border-[#f2d5d2] bg-[#fff5f3] px-4 py-3 text-sm leading-6 text-[#9d3027]"
+              role="alert"
+              initial={shouldReduceMotion ? false : { opacity: 0, y: -5 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -5 }}
+            >
+              {downloadError}
+            </motion.p>
+          )}
+        </AnimatePresence>
+        {loading ? (
+          <div
+            className="ios-photo-loading grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4"
+            role="status"
+            aria-label="Loading photos"
+          >
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((item) => (
+              <div className="aspect-square animate-pulse rounded-[20px] bg-white" key={item} />
             ))}
           </div>
+        ) : error ? (
+          <motion.div
+            className="ios-gallery-state mx-auto mt-12 max-w-[520px] rounded-[28px] border border-black/[0.05] bg-white px-6 py-10 text-center shadow-[0_10px_35px_rgba(22,33,28,0.025)] sm:px-10 sm:py-12"
+            role="alert"
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+          >
+            <span className="mx-auto grid size-[58px] place-items-center rounded-[20px] bg-[#fff0ed] text-[#b84d40]">
+              <svg
+                aria-hidden="true"
+                className="size-7"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M12 8v5m0 3h.01" />
+                <path d="M10.3 3.9 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+              </svg>
+            </span>
+            <h2 className="mt-5 text-[20px] font-semibold tracking-[-0.035em]">
+              Couldn’t load this collection
+            </h2>
+            <p className="mt-2 text-[15px] leading-6 text-[#727982]">{error}</p>
+          </motion.div>
+        ) : photos.length === 0 ? (
+          <motion.div
+            className="ios-gallery-state mx-auto mt-12 max-w-[520px] rounded-[28px] border border-black/[0.05] bg-white px-6 py-10 text-center shadow-[0_10px_35px_rgba(22,33,28,0.025)] sm:px-10 sm:py-12"
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+          >
+            <span className="mx-auto grid size-[62px] place-items-center rounded-[21px] bg-[#eaf5ef] text-[#21875e]">
+              <svg
+                aria-hidden="true"
+                className="size-8"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <rect x="3" y="4" width="18" height="16" rx="3" />
+                <circle cx="8.5" cy="9" r="1.5" />
+                <path d="m4 17 5-5 3 3 3-3 5 5" />
+              </svg>
+            </span>
+            <h2 className="mt-5 text-[20px] font-semibold tracking-[-0.035em]">
+              No photos here yet
+            </h2>
+            <p className="mt-2 text-[15px] leading-6 text-[#727982]">
+              New uploads will appear once they finish processing.
+            </p>
+          </motion.div>
+        ) : (
+          <motion.div
+            className="ios-photo-gallery grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5"
+            aria-label={`${title} gallery`}
+            role="group"
+            initial="hidden"
+            animate="show"
+            variants={{
+              hidden: {},
+              show: { transition: { staggerChildren: shouldReduceMotion ? 0 : 0.035 } },
+            }}
+          >
+            {photos.map((photo) => {
+              const photoDate = new Date(photo.created_at).toLocaleDateString(undefined, {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+              });
+              return (
+                <motion.button
+                  className="ios-photo-tile group relative block aspect-square w-full overflow-hidden rounded-[18px] bg-[#e8eaec] text-left shadow-[0_3px_13px_rgba(20,28,25,0.055)] outline-none focus-visible:ring-4 focus-visible:ring-[#21875e]/35 sm:rounded-[22px]"
+                  key={photo.id}
+                  type="button"
+                  onClick={() => {
+                    setActivePhoto(photo);
+                    setDownloadError("");
+                    setDeleteError("");
+                  }}
+                  aria-label={`View photo added ${photoDate}`}
+                  variants={{
+                    hidden: { opacity: 0, scale: shouldReduceMotion ? 1 : 0.97 },
+                    show: { opacity: 1, scale: 1 },
+                  }}
+                  transition={{ duration: shouldReduceMotion ? 0 : 0.28, ease: [0.22, 1, 0.36, 1] }}
+                  whileHover={shouldReduceMotion ? undefined : { y: -2 }}
+                  whileTap={shouldReduceMotion ? undefined : { scale: 0.985 }}
+                >
+                  <img
+                    className="ios-photo-image absolute inset-0 size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.035]"
+                    src={photo.thumb_url}
+                    alt={`Photo added ${photoDate}`}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <span className="ios-photo-date absolute inset-x-0 bottom-0 flex min-h-12 items-end bg-gradient-to-t from-black/55 to-transparent px-3 pb-2.5 pt-7 text-[12px] font-medium text-white opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-visible:opacity-100">
+                    {photoDate}
+                  </span>
+                </motion.button>
+              );
+            })}
+          </motion.div>
         )}
       </section>
-      {activePhoto && (
-        <div className="lightbox-backdrop" onMouseDown={() => setActivePhoto(null)}>
-          <section
-            className="lightbox"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Photo preview"
-            aria-busy={deleting}
-            onMouseDown={(event) => event.stopPropagation()}
+      <AnimatePresence>
+        {activePhoto && (
+          <motion.div
+            className="ios-lightbox-backdrop fixed inset-0 z-30 grid place-items-center bg-[#101316]/95 p-3 backdrop-blur-md sm:p-6"
+            onMouseDown={() => setActivePhoto(null)}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: shouldReduceMotion ? 0 : 0.2 }}
           >
-            <div className="lightbox-toolbar">
-              <p>
-                {new Date(activePhoto.created_at).toLocaleDateString(undefined, {
-                  dateStyle: "long",
-                })}
-              </p>
-              <div className="lightbox-actions">
-                <button
-                  ref={downloadButtonRef}
-                  className="download-button"
-                  type="button"
-                  disabled={downloading || deleting}
-                  onClick={() => void downloadOriginal(activePhoto)}
-                >
-                  {downloading ? "Preparing…" : "Download original"}
-                </button>
-                {isOwner && (
+            <motion.section
+              className="ios-lightbox relative flex max-h-full w-full max-w-[1180px] flex-col gap-3 sm:gap-4"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Photo preview"
+              aria-busy={deleting}
+              onMouseDown={(event) => event.stopPropagation()}
+              initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.975, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.985, y: 6 }}
+              transition={{ duration: shouldReduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <div className="ios-lightbox-toolbar flex items-center justify-between gap-3 text-white">
+                <p className="min-w-0 truncate text-[13px] font-medium text-white/75 sm:text-sm">
+                  {new Date(activePhoto.created_at).toLocaleDateString(undefined, {
+                    dateStyle: "long",
+                  })}
+                </p>
+                <div className="ios-lightbox-actions flex shrink-0 items-center gap-2">
                   <button
-                    ref={deleteButtonRef}
-                    className="photo-delete-button"
+                    ref={downloadButtonRef}
+                    className="ios-lightbox-button inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-white/20 bg-white/[0.08] px-3 text-[12px] font-semibold text-white transition-colors hover:bg-white/[0.15] disabled:opacity-50 sm:gap-2 sm:px-4 sm:text-[13px]"
                     type="button"
                     disabled={downloading || deleting}
-                    onClick={() => void deletePhoto(activePhoto)}
+                    onClick={() => void downloadOriginal(activePhoto)}
                   >
-                    {deleting ? "Deleting…" : "Delete photo"}
+                    <svg
+                      aria-hidden="true"
+                      className="size-4"
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M10 3v9m0 0 3-3m-3 3L7 9" />
+                      <path d="M4 13v3a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-3" />
+                    </svg>
+                    {downloading ? "Preparing…" : "Download"}
                   </button>
-                )}
-                <button
-                  ref={closeButtonRef}
-                  className="lightbox-close"
-                  type="button"
-                  disabled={deleting}
-                  onClick={() => setActivePhoto(null)}
-                >
-                  Close <span aria-hidden="true">×</span>
-                </button>
+                  {isOwner && (
+                    <button
+                      ref={deleteButtonRef}
+                      className="ios-lightbox-button min-h-11 rounded-full border border-[#ffaba0]/35 bg-[#a5372e] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#bc4036] disabled:opacity-50"
+                      type="button"
+                      disabled={downloading || deleting}
+                      onClick={() => void deletePhoto(activePhoto)}
+                    >
+                      {deleting ? "Deleting…" : "Delete"}
+                    </button>
+                  )}
+                  <button
+                    ref={closeButtonRef}
+                    className="ios-lightbox-close grid size-11 place-items-center rounded-full border border-white/20 bg-white/[0.08] text-white transition-colors hover:bg-white/[0.15] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-50 sm:w-auto sm:gap-2 sm:px-4"
+                    type="button"
+                    aria-label="Close photo preview"
+                    disabled={deleting}
+                    onClick={() => setActivePhoto(null)}
+                  >
+                    <span className="text-[22px] leading-none" aria-hidden="true">
+                      ×
+                    </span>
+                    <span className="hidden text-[13px] font-semibold sm:inline">Close</span>
+                  </button>
+                </div>
               </div>
-            </div>
-            {deleteError && (
-              <p className="processing-error" role="alert">
-                {deleteError}
-              </p>
-            )}
-            <img
-              className="lightbox-image"
-              src={activePhoto.preview_url}
-              alt={`Photo added ${new Date(activePhoto.created_at).toLocaleDateString()}`}
-            />
-          </section>
-        </div>
-      )}
+              {deleteError && (
+                <p
+                  className="ios-lightbox-error rounded-xl border border-[#ffb7ad]/20 bg-[#8f302a] px-4 py-2.5 text-sm text-white"
+                  role="alert"
+                >
+                  {deleteError}
+                </p>
+              )}
+              <img
+                className="ios-lightbox-image mx-auto block max-h-[calc(100dvh-100px)] max-w-full rounded-[14px] object-contain sm:max-h-[calc(100dvh-112px)] sm:rounded-[18px]"
+                src={activePhoto.preview_url}
+                alt={`Photo added ${new Date(activePhoto.created_at).toLocaleDateString()}`}
+              />
+            </motion.section>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </main>
   );
 }
