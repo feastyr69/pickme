@@ -835,7 +835,7 @@ export default function GroupGalleryPage() {
             )}
 
             <motion.div
-              className="collection-grid ios-collection-grid max-[520px]:gap-y-0!"
+              className="collection-grid ios-collection-grid"
               aria-label="Photo collections"
               role="group"
               initial="hidden"
@@ -896,7 +896,7 @@ export default function GroupGalleryPage() {
                       aria-label={`${face.photo_count} ${face.photo_count === 1 ? "photo" : "photos"} with this face`}
                     >
                       <div
-                        className="collection-cover face-cover max-[520px]:mx-auto! max-[520px]:mt-0! max-[520px]:w-[min(calc(100%_-_16px),_160px)]! max-[520px]:aspect-square!"
+                        className="collection-cover face-cover max-[520px]:mx-auto! max-[520px]:mt-0! max-[520px]:w-[calc(100%_-_16px)]! max-[520px]:aspect-square!"
                         style={{ clipPath: getFaceBlobClipPath(face.id) }}
                       >
                         <img
