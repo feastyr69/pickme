@@ -488,16 +488,19 @@
   }
 
   .ios-group-page .group-panel-trigger {
-    width: 100%;
-    justify-content: center;
+    width: auto;
+    min-height: 44px;
+    align-self: flex-start;
+    justify-content: flex-start;
+    padding: 0 12px;
   }
 
   .group-drawer-panel {
-    width: 100%;
+    width: calc(100% - 72px);
     padding-right: 20px;
     padding-left: 20px;
-    border-left: 0;
-    border-radius: 0;
+    border-left: 1px solid #0000000d;
+    border-radius: 22px 0 0 22px;
   }
 }
 
