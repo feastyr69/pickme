@@ -1178,31 +1178,45 @@ export default function GroupGalleryPage() {
                 const faceLabel = `${face.photo_count} ${face.photo_count === 1 ? "photo" : "photos"} with this face`;
                 const faceGroupHref = `/groups/${encodeURIComponent(groupId)}/gallery/${encodeURIComponent(face.id)}`;
                 const faceCardContent = (
-                  <>
-                    <div
-                      className="collection-cover face-cover max-[520px]:mx-auto! max-[520px]:mt-0! max-[520px]:w-[calc(100%_-_16px)]! max-[520px]:aspect-square!"
-                      style={{ clipPath: getFaceBlobClipPath(face.id) }}
-                    >
-                      <img
-                        src={face.preview_url}
-                        alt=""
-                        loading="lazy"
-                        onLoad={(event) => {
-                          const { naturalWidth, naturalHeight } = event.currentTarget;
-                          setPreviewDimensions((current) => ({
-                            ...current,
-                            [face.id]: [naturalWidth, naturalHeight],
-                          }));
-                        }}
-                        style={imageStyle}
-                      />
-                    </div>
-                    <div className="collection-card-copy max-[520px]:px-1.5! max-[520px]:pt-0.5! max-[520px]:pb-1!">
-                      <h2 className="max-[520px]:mb-0! max-[520px]:overflow-hidden! max-[520px]:text-xs! max-[520px]:leading-4! max-[520px]:tracking-[-0.01em]! max-[520px]:text-ellipsis! max-[520px]:whitespace-nowrap!">
-                        {face.photo_count} {face.photo_count === 1 ? "photo" : "photos"}
-                      </h2>
-                    </div>
-                  </>
+                  <div
+                    className="collection-cover face-cover"
+                    style={{ clipPath: getFaceBlobClipPath(face.id) }}
+                  >
+                    <img
+                      src={face.preview_url}
+                      alt=""
+                      loading="lazy"
+                      onLoad={(event) => {
+                        const { naturalWidth, naturalHeight } = event.currentTarget;
+                        setPreviewDimensions((current) => ({
+                          ...current,
+                          [face.id]: [naturalWidth, naturalHeight],
+                        }));
+                      }}
+                      style={imageStyle}
+                    />
+                    <span className="face-photo-sticker" aria-hidden="true">
+                      {face.photo_count} {face.photo_count === 1 ? "photo" : "photos"}
+                    </span>
+                    {faceGroupSelectionMode && (
+                      <span
+                        className={`face-select-indicator${selected ? " is-selected" : ""}`}
+                        aria-hidden="true"
+                      >
+                        {selected && (
+                          <svg viewBox="0 0 20 20" fill="none">
+                            <path
+                              d="m4.5 10 3.7 3.7 7.3-7.4"
+                              stroke="currentColor"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth="2"
+                            />
+                          </svg>
+                        )}
+                      </span>
+                    )}
+                  </div>
                 );
                 return (
                   <motion.div
@@ -1261,30 +1275,17 @@ export default function GroupGalleryPage() {
                     >
                       {faceGroupSelectionMode ? (
                         <button
-                          className="collection-card face-collection-card face-select-card text-center"
+                          className="face-collection-card face-select-card"
                           type="button"
                           aria-pressed={selected}
                           aria-label={`${selected ? "Deselect" : "Select"} ${faceLabel}`}
                           onClick={() => toggleFaceGroupSelection(face.id)}
                         >
                           {faceCardContent}
-                          <span className="face-select-indicator" aria-hidden="true">
-                            {selected && (
-                              <svg viewBox="0 0 20 20" fill="none">
-                                <path
-                                  d="m4.5 10 3.7 3.7 7.3-7.4"
-                                  stroke="currentColor"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth="2"
-                                />
-                              </svg>
-                            )}
-                          </span>
                         </button>
                       ) : (
                         <Link
-                          className="collection-card face-collection-card text-center"
+                          className="face-collection-card"
                           href={faceGroupHref}
                           aria-label={faceLabel}
                         >
