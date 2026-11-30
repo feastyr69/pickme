@@ -196,12 +196,12 @@ func (h *GroupHandler) ListGroupMembers(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	owned, err := h.Store.UserOwnsGroup(r.Context(), userID, groupID)
+	allowed, err := h.Store.UserCanAccessGroup(r.Context(), userID, groupID)
 	if err != nil {
 		http.Error(w, "Failed to verify group", http.StatusInternalServerError)
 		return
 	}
-	if !owned {
+	if !allowed {
 		http.NotFound(w, r)
 		return
 	}
