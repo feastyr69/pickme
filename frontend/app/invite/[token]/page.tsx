@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { LoadingLabel, Skeleton } from "../../../components/Loading";
 import { supabase } from "../../../lib/supabase";
 
 type InviteDetails = { group_id: string; group_name: string; expires_at: string };
@@ -86,9 +87,18 @@ export default function InvitePage() {
       </header>
       <section className="gallery-content invite-content" aria-labelledby="invite-title">
         {loading ? (
-          <p className="state" role="status">
-            Loading invitation…
-          </p>
+          <div
+            className="gallery-empty invite-loading-card"
+            role="status"
+            aria-label="Loading invitation"
+            aria-busy="true"
+          >
+            <Skeleton className="mx-auto h-3 w-28 rounded-md" />
+            <Skeleton className="mx-auto mt-5 h-9 w-56 max-w-full rounded-lg" />
+            <Skeleton className="mx-auto mt-4 h-4 w-full max-w-[340px] rounded-md" />
+            <Skeleton className="mx-auto mt-2 h-4 w-4/5 max-w-[280px] rounded-md" />
+            <Skeleton className="mx-auto mt-7 h-12 w-48 rounded-[12px]" />
+          </div>
         ) : error && !details ? (
           <div className="gallery-error" role="alert">
             <h1 id="invite-title">Invitation unavailable</h1>
@@ -124,9 +134,10 @@ export default function InvitePage() {
               className="primary-button"
               type="button"
               disabled={accepting}
+              aria-busy={accepting}
               onClick={() => void acceptInvite()}
             >
-              {accepting ? "Joining group…" : "Accept invitation"}
+              {accepting ? <LoadingLabel>Joining group…</LoadingLabel> : "Accept invitation"}
             </button>
           </div>
         ) : null}

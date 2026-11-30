@@ -14,6 +14,7 @@ import { useParams, useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import GroupHeader from "../../../components/GroupHeader";
+import { LoadingLabel, Skeleton } from "../../../components/Loading";
 import { supabase } from "../../../lib/supabase";
 import { uploadPhoto } from "../../../lib/uploadPhoto";
 import { loadUploads, removeUpload, saveUpload, StoredUpload } from "../../../lib/uploadQueue";
@@ -713,9 +714,30 @@ export default function GroupGalleryPage() {
           )}
         </div>
         {loading ? (
-          <p className="state" role="status">
-            Loading your group…
-          </p>
+          <div
+            className="group-page-loading"
+            role="status"
+            aria-label="Loading group"
+            aria-busy="true"
+          >
+            <Skeleton className="h-11 w-2/3 max-w-[440px] rounded-xl" />
+            <Skeleton className="mb-7 mt-3 h-4 w-36 rounded-md" />
+            <div className="photo-upload-card">
+              <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex-1">
+                  <Skeleton className="h-3 w-28 rounded-md" />
+                  <Skeleton className="mt-3 h-6 w-36 rounded-md" />
+                  <Skeleton className="mt-2 h-4 w-56 max-w-full rounded-md" />
+                </div>
+                <Skeleton className="h-[52px] w-full rounded-[16px] sm:w-44" />
+              </div>
+            </div>
+            <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {[0, 1, 2, 3].map((item) => (
+                <Skeleton className="aspect-square rounded-[22px]" key={item} />
+              ))}
+            </div>
+          </div>
         ) : error ? (
           <div className="gallery-error" role="alert">
             <h1>Couldn’t open this group</h1>
@@ -786,11 +808,13 @@ export default function GroupGalleryPage() {
                     }
                   >
                     <span aria-hidden="true">＋</span>{" "}
-                    {!uploadQueueLoaded
-                      ? "Preparing uploads…"
-                      : uploading
-                        ? "Uploading photos…"
-                        : "Choose photos"}
+                    {!uploadQueueLoaded ? (
+                      <LoadingLabel>Preparing uploads…</LoadingLabel>
+                    ) : uploading ? (
+                      <LoadingLabel>Uploading photos…</LoadingLabel>
+                    ) : (
+                      "Choose photos"
+                    )}
                   </motion.label>
                   <p>JPEG, PNG, or WebP · up to 10 MB per photo</p>
                 </div>
@@ -813,6 +837,9 @@ export default function GroupGalleryPage() {
                   className="upload-queue"
                   aria-label="Photo upload and processing status"
                   aria-live="polite"
+                  aria-busy={uploads.some((upload) =>
+                    ["queued", "uploading", "processing"].includes(upload.state),
+                  )}
                   layout={!shouldReduceMotion}
                 >
                   <AnimatePresence initial={false}>
@@ -820,6 +847,7 @@ export default function GroupGalleryPage() {
                       <motion.li
                         className={`upload-queue-item upload-${upload.state}`}
                         key={upload.id}
+                        aria-busy={["queued", "uploading", "processing"].includes(upload.state)}
                         layout={!shouldReduceMotion}
                         initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
                         animate={{ opacity: 1, y: 0 }}
@@ -831,7 +859,11 @@ export default function GroupGalleryPage() {
                       >
                         <span className="upload-queue-name">{upload.name}</span>
                         <span className="upload-queue-status">
-                          {upload.message ?? upload.state}
+                          {["queued", "uploading", "processing"].includes(upload.state) ? (
+                            <LoadingLabel>{upload.message ?? upload.state}</LoadingLabel>
+                          ) : (
+                            (upload.message ?? upload.state)
+                          )}
                           {upload.state === "error" && upload.file && upload.userId && (
                             <button type="button" onClick={() => void retryUpload(upload)}>
                               Retry
@@ -906,11 +938,18 @@ export default function GroupGalleryPage() {
                               className="primary-button invite-create-button"
                               type="button"
                               disabled={inviteBusy}
+                              aria-busy={inviteBusy}
                               onClick={() => void copyCurrentInviteLink()}
                               whileTap={shouldReduceMotion ? undefined : { scale: 0.98 }}
                             >
-                              <span aria-hidden="true">＋</span>
-                              {inviteBusy ? "Preparing link…" : "Create invite link"}
+                              {inviteBusy ? (
+                                <LoadingLabel>Preparing link…</LoadingLabel>
+                              ) : (
+                                <>
+                                  <span aria-hidden="true">＋</span>
+                                  Create invite link
+                                </>
+                              )}
                             </motion.button>
                           </div>
                         )}
@@ -955,10 +994,15 @@ export default function GroupGalleryPage() {
                                   className="member-remove-button"
                                   type="button"
                                   disabled={memberBusy === member.user_id}
+                                  aria-busy={memberBusy === member.user_id}
                                   onClick={() => void removeMember(member)}
                                   whileTap={shouldReduceMotion ? undefined : { scale: 0.98 }}
                                 >
-                                  {memberBusy === member.user_id ? "Removing…" : "Remove"}
+                                  {memberBusy === member.user_id ? (
+                                    <LoadingLabel>Removing…</LoadingLabel>
+                                  ) : (
+                                    "Remove"
+                                  )}
                                 </motion.button>
                               )}
                             </li>
@@ -975,9 +1019,14 @@ export default function GroupGalleryPage() {
                               className="group-drawer-delete-button"
                               type="button"
                               disabled={deleting || uploading}
+                              aria-busy={deleting}
                               onClick={() => void deleteGroup()}
                             >
-                              {deleting ? "Deleting…" : "Delete group"}
+                              {deleting ? (
+                                <LoadingLabel>Deleting group…</LoadingLabel>
+                              ) : (
+                                "Delete group"
+                              )}
                             </button>
                             {deleteError && (
                               <p className="error" role="alert">

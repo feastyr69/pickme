@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import GroupHeader from "../../../../../components/GroupHeader";
+import { LoadingLabel, Skeleton } from "../../../../../components/Loading";
 import { supabase } from "../../../../../lib/supabase";
 
 type Photo = {
@@ -266,9 +267,16 @@ export default function CollectionGalleryPage() {
             className="ios-photo-loading grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4"
             role="status"
             aria-label="Loading photos"
+            aria-busy="true"
           >
             {[0, 1, 2, 3, 4, 5, 6, 7].map((item) => (
-              <div className="aspect-square animate-pulse rounded-[20px] bg-white" key={item} />
+              <div
+                className="aspect-square rounded-[20px] border border-black/[0.045] bg-white p-2.5 shadow-sm"
+                key={item}
+                aria-hidden="true"
+              >
+                <Skeleton className="size-full rounded-[14px]" />
+              </div>
             ))}
           </div>
         ) : error ? (
@@ -414,22 +422,29 @@ export default function CollectionGalleryPage() {
                     className="ios-lightbox-button inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-white/20 bg-white/[0.08] px-3 text-[12px] font-semibold text-white transition-colors hover:bg-white/[0.15] disabled:opacity-50 sm:gap-2 sm:px-4 sm:text-[13px]"
                     type="button"
                     disabled={downloading || deleting}
+                    aria-busy={downloading}
                     onClick={() => void downloadOriginal(activePhoto)}
                   >
-                    <svg
-                      aria-hidden="true"
-                      className="size-4"
-                      viewBox="0 0 20 20"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M10 3v9m0 0 3-3m-3 3L7 9" />
-                      <path d="M4 13v3a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-3" />
-                    </svg>
-                    {downloading ? "Preparing…" : "Download"}
+                    {downloading ? (
+                      <LoadingLabel>Preparing download…</LoadingLabel>
+                    ) : (
+                      <>
+                        <svg
+                          aria-hidden="true"
+                          className="size-4"
+                          viewBox="0 0 20 20"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.6"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M10 3v9m0 0 3-3m-3 3L7 9" />
+                          <path d="M4 13v3a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-3" />
+                        </svg>
+                        Download
+                      </>
+                    )}
                   </button>
                   {isOwner && (
                     <button
@@ -437,9 +452,10 @@ export default function CollectionGalleryPage() {
                       className="ios-lightbox-button min-h-11 rounded-full border border-[#ffaba0]/35 bg-[#a5372e] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#bc4036] disabled:opacity-50"
                       type="button"
                       disabled={downloading || deleting}
+                      aria-busy={deleting}
                       onClick={() => void deletePhoto(activePhoto)}
                     >
-                      {deleting ? "Deleting…" : "Delete"}
+                      {deleting ? <LoadingLabel>Deleting…</LoadingLabel> : "Delete"}
                     </button>
                   )}
                   <button
