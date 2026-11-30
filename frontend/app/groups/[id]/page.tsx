@@ -1178,23 +1178,25 @@ export default function GroupGalleryPage() {
                 const faceLabel = `${face.photo_count} ${face.photo_count === 1 ? "photo" : "photos"} with this face`;
                 const faceGroupHref = `/groups/${encodeURIComponent(groupId)}/gallery/${encodeURIComponent(face.id)}`;
                 const faceCardContent = (
-                  <div
-                    className="collection-cover face-cover"
-                    style={{ clipPath: getFaceBlobClipPath(face.id) }}
-                  >
-                    <img
-                      src={face.preview_url}
-                      alt=""
-                      loading="lazy"
-                      onLoad={(event) => {
-                        const { naturalWidth, naturalHeight } = event.currentTarget;
-                        setPreviewDimensions((current) => ({
-                          ...current,
-                          [face.id]: [naturalWidth, naturalHeight],
-                        }));
-                      }}
-                      style={imageStyle}
-                    />
+                  <div className="face-cover-shell">
+                    <div
+                      className="collection-cover face-cover"
+                      style={{ clipPath: getFaceBlobClipPath(face.id) }}
+                    >
+                      <img
+                        src={face.preview_url}
+                        alt=""
+                        loading="lazy"
+                        onLoad={(event) => {
+                          const { naturalWidth, naturalHeight } = event.currentTarget;
+                          setPreviewDimensions((current) => ({
+                            ...current,
+                            [face.id]: [naturalWidth, naturalHeight],
+                          }));
+                        }}
+                        style={imageStyle}
+                      />
+                    </div>
                     <span className="face-photo-sticker" aria-hidden="true">
                       {face.photo_count} {face.photo_count === 1 ? "photo" : "photos"}
                     </span>

@@ -253,7 +253,7 @@
 .ios-group-page .face-photo-sticker {
   position: absolute;
   z-index: 2;
-  bottom: 9px;
+  bottom: -13px;
   left: 50%;
   padding: 5px 10px;
   transform: translateX(-50%) rotate(-2deg);
@@ -700,12 +700,19 @@
 }
 
 .ios-group-page .collection-cover.face-cover {
-  width: calc(100% - 20px);
+  width: 100%;
   aspect-ratio: 1;
   margin: 0;
   border-radius: 30%;
   filter: drop-shadow(0 9px 14px #16211c20);
   box-shadow: none;
+}
+
+.ios-group-page .face-cover-shell {
+  position: relative;
+  width: calc(100% - 28px);
+  aspect-ratio: 1;
+  margin-bottom: 28px;
 }
 
 .ios-group-page .collection-badge {
@@ -827,12 +834,13 @@
     border-radius: 17px;
   }
 
-  .ios-group-page .collection-cover.face-cover {
-    width: calc(100% - 12px);
+  .ios-group-page .face-cover-shell {
+    width: calc(100% - 20px);
+    margin-bottom: 24px;
   }
 
   .ios-group-page .face-photo-sticker {
-    bottom: 7px;
+    bottom: -12px;
     padding: 4px 8px;
     font-size: 11px;
   }
