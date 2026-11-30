@@ -53,6 +53,22 @@ const targetFaceWidth = 0.78;
 const targetFaceHeight = 0.78;
 const minFaceCoverZoom = 1;
 const maxFaceCoverZoom = 4;
+const faceBlobClipPaths = [
+  "inset(0 round 34% 25% 39% 29% / 28% 37% 25% 36%)",
+  "inset(0 round 27% 38% 29% 36% / 36% 27% 38% 25%)",
+  "inset(0 round 39% 29% 32% 24% / 26% 38% 29% 36%)",
+  "inset(0 round 30% 39% 25% 35% / 38% 28% 36% 26%)",
+  "inset(0 round 37% 28% 35% 25% / 31% 39% 26% 34%)",
+  "inset(0 round 25% 35% 38% 30% / 39% 26% 34% 28%)",
+];
+
+function getFaceBlobClipPath(id: string): string {
+  let hash = 2166136261;
+  for (let index = 0; index < id.length; index++) {
+    hash = Math.imul(hash ^ id.charCodeAt(index), 16777619);
+  }
+  return faceBlobClipPaths[(hash >>> 0) % faceBlobClipPaths.length];
+}
 
 function getFaceCoverStyle(
   bbox: number[],
@@ -879,7 +895,10 @@ export default function GroupGalleryPage() {
                       href={`/groups/${encodeURIComponent(groupId)}/gallery/${encodeURIComponent(face.id)}`}
                       aria-label={`${face.photo_count} ${face.photo_count === 1 ? "photo" : "photos"} with this face`}
                     >
-                      <div className="collection-cover face-cover">
+                      <div
+                        className="collection-cover face-cover"
+                        style={{ clipPath: getFaceBlobClipPath(face.id) }}
+                      >
                         <img
                           src={face.preview_url}
                           alt=""
