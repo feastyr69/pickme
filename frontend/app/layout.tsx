@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./styles.css";
 import "./group-ui.css";
 import "./loading.css";
+import "./logo.css";
 
 export const metadata: Metadata = {
   title: "pickME — Event photos together",
