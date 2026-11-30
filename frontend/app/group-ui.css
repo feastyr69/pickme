@@ -178,10 +178,26 @@
   }
 
   .ios-group-page .gallery-heading {
-    gap: 20px;
+    align-items: flex-start;
+    gap: 16px;
+    margin: 26px 0 20px;
+    text-align: left;
+  }
+
+  .ios-group-page .gallery-heading > div:first-child {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .ios-group-page .gallery-heading h1 {
+    max-width: 100%;
+    font-size: clamp(2rem, 8.6vw, 2.8rem);
+    line-height: 1.06;
+    overflow-wrap: anywhere;
   }
 
   .ios-group-page .gallery-add {
+    width: 100%;
     text-align: left;
   }
 
@@ -206,10 +222,20 @@
 
   .ios-group-page .collection-cover.face-cover {
     aspect-ratio: 1;
+    margin: 8px 8px 0;
   }
 
-  .ios-group-page .collection-card-copy {
-    padding: 12px;
+  .ios-group-page .face-collection-card .collection-card-copy {
+    padding: 6px 8px 8px;
+  }
+
+  .ios-group-page .face-collection-card .collection-card-copy h2 {
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 16px;
+    letter-spacing: -0.01em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 

@@ -891,7 +891,7 @@ export default function GroupGalleryPage() {
                     }
                   >
                     <Link
-                      className="collection-card"
+                      className="collection-card face-collection-card text-center"
                       href={`/groups/${encodeURIComponent(groupId)}/gallery/${encodeURIComponent(face.id)}`}
                       aria-label={`${face.photo_count} ${face.photo_count === 1 ? "photo" : "photos"} with this face`}
                     >
