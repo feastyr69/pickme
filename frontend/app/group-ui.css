@@ -25,7 +25,7 @@
 
 .ios-group-page .gallery-heading {
   align-items: flex-end;
-  margin: 34px 0 28px;
+  margin: 34px 0 22px;
 }
 
 .ios-group-page .gallery-heading .eyebrow {
@@ -59,15 +59,28 @@
   box-shadow: 0 6px 16px #1f80582e;
 }
 
-.ios-group-page .member-management {
-  margin-bottom: 24px;
-  padding: 22px;
+.ios-group-page .photo-upload-card {
+  margin: 0 0 20px;
+  padding: 24px;
   border: 1px solid #0000000d;
   border-radius: 24px;
+  background: #fff;
   box-shadow: 0 8px 28px #16211c08;
 }
 
-.ios-group-page .member-management-heading h2 {
+.ios-group-page .photo-upload-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.ios-group-page .photo-upload-heading .eyebrow {
+  margin: 0 0 8px;
+  color: #78817c;
+}
+
+.ios-group-page .photo-upload-heading h2 {
   font:
     650 1.3rem / 1.3 -apple-system,
     BlinkMacSystemFont,
@@ -76,16 +89,271 @@
   letter-spacing: -0.035em;
 }
 
-.ios-group-page .member-list {
+.ios-group-page .photo-upload-heading p:last-child {
+  margin: 7px 0 0;
+  color: #737a82;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.ios-group-page .photo-upload-heading .gallery-add p {
+  margin-top: 8px;
+}
+
+.ios-group-page .upload-queue {
+  margin: 20px 0 0;
+}
+
+.ios-group-page .group-panel-trigger {
+  display: inline-flex;
+  min-height: 50px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  border: 1px solid #dfe6e2;
+  border-radius: 16px;
+  background: #fff;
+  color: #24352d;
+  font-size: 14px;
+  font-weight: 650;
+  box-shadow: 0 5px 16px #16211c08;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    transform 160ms ease;
+}
+
+.ios-group-page .group-panel-trigger:hover {
+  border-color: #b8d6c4;
+  background: #f9fcfa;
+  transform: translateY(-1px);
+}
+
+.ios-group-page .group-panel-trigger-icon {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  color: #26774f;
+}
+
+.ios-group-page .group-panel-trigger-icon svg {
+  width: 21px;
+  height: 21px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.ios-group-page .group-panel-member-count,
+.group-drawer-panel .group-drawer-member-heading > span {
+  display: grid;
+  min-width: 26px;
+  height: 26px;
+  place-items: center;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #edf5f0;
+  color: #26774f;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.group-drawer-backdrop {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: flex;
+  justify-content: flex-end;
+  background: #111b16a8;
+  backdrop-filter: blur(3px);
+}
+
+.group-drawer-panel {
+  position: relative;
+  display: flex;
+  width: min(100%, 440px);
+  height: 100%;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: max(28px, env(safe-area-inset-top)) 26px max(28px, env(safe-area-inset-bottom));
+  border-left: 1px solid #0000000d;
+  border-radius: 26px 0 0 26px;
+  background: #f8faf8;
+  color: #17191d;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-synthesis: none;
+  box-shadow: -20px 0 60px #10191430;
+  overscroll-behavior: contain;
+  -webkit-font-smoothing: antialiased;
+}
+
+.group-drawer-panel .group-drawer-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid #e5ebe7;
+}
+
+.group-drawer-panel .group-drawer-header .eyebrow {
+  margin: 0 0 8px;
+  color: #78817c;
+}
+
+.group-drawer-panel .group-drawer-header h2 {
+  font:
+    700 1.65rem / 1.15 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  letter-spacing: -0.045em;
+}
+
+.group-drawer-panel .group-drawer-header p:last-child {
+  max-width: 300px;
+  margin: 8px 0 0;
+  color: #737a82;
+  overflow-wrap: anywhere;
+}
+
+.group-drawer-panel .group-drawer-close {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid #dfe6e2;
+  border-radius: 14px;
+  background: #fff;
+  color: #35463d;
+}
+
+.group-drawer-panel .group-drawer-close:hover {
+  background: #edf5f0;
+}
+
+.group-drawer-panel .group-drawer-close svg {
+  width: 19px;
+  height: 19px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.8;
+}
+
+.group-drawer-panel .group-drawer-actions {
+  display: grid;
+  gap: 8px;
+  padding: 20px 0;
+  border-bottom: 1px solid #e5ebe7;
+}
+
+.group-drawer-panel .group-drawer-actions .primary-button {
+  width: 100%;
+  border-radius: 14px;
+}
+
+.group-drawer-panel .group-drawer-actions .danger-button {
+  min-height: 44px;
+  margin: 0;
+  text-align: center;
+}
+
+.group-drawer-panel .group-drawer-member-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px 0 12px;
+}
+
+.group-drawer-panel .group-drawer-member-heading h3 {
+  margin: 0;
+  color: #56635c;
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.group-drawer-panel .member-list {
   border-color: #0000000d;
 }
 
-.ios-group-page .member-list li {
+.group-drawer-panel .member-list li {
   min-height: 56px;
 }
 
-.ios-group-page .member-remove-button {
+.group-drawer-panel .member-identity {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.group-drawer-panel .member-avatar {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid #d8e9dd;
+  border-radius: 50%;
+  background: #eaf4ee;
+  color: #26774f;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.group-drawer-panel .member-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.group-drawer-panel .member-name {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: #26372e;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.group-drawer-panel .member-role {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #eef5f0;
+  color: #53665b;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.group-drawer-panel .membership-notice {
+  margin: 14px 0 0;
+  color: #177a52;
+  font-size: 14px;
+}
+
+.ios-group-page .upload-queue-status button {
+  min-height: 36px;
+  margin-left: 10px;
+  padding: 0 10px;
+  border: 1px solid #e8c2bd;
+  border-radius: 9px;
+  background: #fff;
+  color: #9b3028;
+  font-weight: 700;
+}
+
+.group-drawer-panel .member-remove-button {
   min-height: 44px;
+  flex: 0 0 auto;
+  padding: 0 12px;
   border-radius: 12px;
 }
 
@@ -201,8 +469,35 @@
     text-align: left;
   }
 
-  .ios-group-page .member-management {
+  .ios-group-page .photo-upload-card {
     padding: 18px;
+  }
+
+  .ios-group-page .photo-upload-heading {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .ios-group-page .photo-upload-heading .gallery-add {
+    width: 100%;
+  }
+
+  .ios-group-page .photo-upload-heading .gallery-add-button {
+    width: 100%;
+  }
+
+  .ios-group-page .group-panel-trigger {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .group-drawer-panel {
+    width: 100%;
+    padding-right: 20px;
+    padding-left: 20px;
+    border-left: 0;
+    border-radius: 0;
   }
 }
 
@@ -219,7 +514,6 @@
   .ios-group-page .collection-cover {
     aspect-ratio: 0.95;
   }
-
 }
 
 @media (prefers-reduced-motion: reduce) {

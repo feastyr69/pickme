@@ -11,6 +11,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import GroupHeader from "../../../components/GroupHeader";
 import { supabase } from "../../../lib/supabase";
@@ -18,7 +19,7 @@ import { uploadPhoto } from "../../../lib/uploadPhoto";
 import { loadUploads, removeUpload, saveUpload, StoredUpload } from "../../../lib/uploadQueue";
 
 type Group = { id: string; name: string; created_at: string; is_owner: boolean };
-type GroupMember = { user_id: string; email: string; is_owner: boolean };
+type GroupMember = { user_id: string; display_name: string; is_owner: boolean };
 type FaceGroup = {
   id: string;
   photo_count: number;
@@ -151,13 +152,67 @@ export default function GroupGalleryPage() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [members, setMembers] = useState<GroupMember[]>([]);
+  const [groupPanelOpen, setGroupPanelOpen] = useState(false);
   const [membershipError, setMembershipError] = useState("");
   const [inviteBusy, setInviteBusy] = useState(false);
   const [memberBusy, setMemberBusy] = useState("");
   const [previewDimensions, setPreviewDimensions] = useState<Record<string, [number, number]>>({});
+  const groupPanelRef = useRef<HTMLElement>(null);
+  const groupPanelCloseRef = useRef<HTMLButtonElement>(null);
+  const groupPanelTriggerRef = useRef<HTMLButtonElement>(null);
   const uploadJobs = useRef<UploadItem[]>([]);
   const activeUploadJobs = useRef(0);
   const queuedOrRunningUploadIDs = useRef(new Set<string>());
+
+  useEffect(() => {
+    if (!groupPanelOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    groupPanelCloseRef.current?.focus();
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setGroupPanelOpen(false);
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const panel = groupPanelRef.current;
+      if (!panel) return;
+      const focusable = Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      if (focusable.length === 0) {
+        event.preventDefault();
+        panel.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      } else if (!panel.contains(document.activeElement)) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+      groupPanelTriggerRef.current?.focus();
+    };
+  }, [groupPanelOpen]);
 
   const activePhotoIDs = useMemo(
     () => new Set([...overview.pending_photo_ids, ...overview.processing_photo_ids]),
@@ -229,19 +284,17 @@ export default function GroupGalleryPage() {
         if (!currentGroup) throw new Error("This group could not be found.");
         setUserId(session.user.id);
         setGroup(currentGroup);
-        if (currentGroup.is_owner) {
-          const membersResponse = await fetch(
-            `${api}/api/groups/${encodeURIComponent(groupId)}/members`,
-            {
-              headers: { Authorization: `Bearer ${token}` },
-              signal: controller.signal,
-            },
-          );
-          if (membersResponse.ok) {
-            setMembers((await membersResponse.json()) as GroupMember[]);
-          } else if (!controller.signal.aborted) {
-            setMembershipError("Could not load group members.");
-          }
+        const membersResponse = await fetch(
+          `${api}/api/groups/${encodeURIComponent(groupId)}/members`,
+          {
+            headers: { Authorization: `Bearer ${token}` },
+            signal: controller.signal,
+          },
+        );
+        if (membersResponse.ok) {
+          setMembers((await membersResponse.json()) as GroupMember[]);
+        } else if (!controller.signal.aborted) {
+          setMembershipError("Could not load group members.");
         }
         await loadOverview(controller.signal);
       } catch (loadError) {
@@ -599,7 +652,7 @@ export default function GroupGalleryPage() {
   }
 
   async function removeMember(member: GroupMember) {
-    if (!window.confirm(`Remove ${member.email || "this member"} from the group?`)) return;
+    if (!window.confirm(`Remove ${member.display_name || "this member"} from the group?`)) return;
     setMemberBusy(member.user_id);
     setMembershipError("");
     try {
@@ -661,7 +714,7 @@ export default function GroupGalleryPage() {
                 delay: shouldReduceMotion ? 0 : 0.04,
               }}
             >
-              <div>
+              <div className="gallery-heading-copy">
                 <p className="eyebrow">YOUR SHARED MOMENTS</p>
                 <h1 id="gallery-title">{group.name}</h1>
                 <p className="subtext">
@@ -671,69 +724,55 @@ export default function GroupGalleryPage() {
                   )}
                 </p>
               </div>
-              <div className="gallery-add">
-                <input
-                  id="gallery-file-input"
-                  className="visually-hidden file-input"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  aria-label="Choose photos to add to this group"
-                  disabled={uploading || deleting || !uploadQueueLoaded}
-                  multiple
-                  onChange={handleFilesSelected}
-                />
-                <motion.label
-                  className="primary-button gallery-add-button"
-                  htmlFor="gallery-file-input"
-                  whileTap={
-                    shouldReduceMotion
-                      ? undefined
-                      : { scale: 0.98, transition: { type: "spring", stiffness: 500, damping: 32 } }
-                  }
-                >
-                  <span aria-hidden="true">＋</span>{" "}
-                  {!uploadQueueLoaded
-                    ? "Preparing uploads…"
-                    : uploading
-                      ? "Uploading photos…"
-                      : "Add photos"}
-                </motion.label>
-                <p>JPEG, PNG, or WebP · up to 10 MB each</p>
-                {group.is_owner && (
-                  <button
-                    className="danger-button"
-                    type="button"
-                    disabled={deleting || uploading}
-                    onClick={() => void deleteGroup()}
-                  >
-                    {deleting ? "Deleting group…" : "Delete group"}
-                  </button>
-                )}
-              </div>
+              <button
+                ref={groupPanelTriggerRef}
+                className="group-panel-trigger"
+                type="button"
+                aria-haspopup="dialog"
+                aria-expanded={groupPanelOpen}
+                aria-controls="group-details-panel"
+                onClick={() => setGroupPanelOpen(true)}
+              >
+                <span className="group-panel-trigger-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m16 0v-2a4 4 0 0 0-3-3.87M14 3.13a4 4 0 0 1 0 7.75M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" />
+                  </svg>
+                </span>
+                <span>Group</span>
+                <span className="group-panel-member-count">{members.length}</span>
+              </button>
             </motion.div>
 
-            {group.is_owner && (
-              <motion.section
-                className="member-management"
-                aria-labelledby="members-title"
-                initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: shouldReduceMotion ? 0 : 0.3,
-                  delay: shouldReduceMotion ? 0 : 0.08,
-                }}
-              >
-                <div className="member-management-heading">
-                  <div>
-                    <p className="eyebrow">GROUP ACCESS</p>
-                    <h2 id="members-title">Members</h2>
-                    <p>Members can view, upload, and download photos. You control this group.</p>
-                  </div>
-                  <motion.button
-                    className="primary-button invite-create-button"
-                    type="button"
-                    disabled={inviteBusy}
-                    onClick={() => void copyCurrentInviteLink()}
+            <motion.section
+              className="photo-upload-card"
+              aria-labelledby="upload-title"
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: shouldReduceMotion ? 0 : 0.3,
+                delay: shouldReduceMotion ? 0 : 0.06,
+              }}
+            >
+              <div className="photo-upload-heading">
+                <div>
+                  <p className="eyebrow">SHARE THE MOMENTS</p>
+                  <h2 id="upload-title">Add photos</h2>
+                  <p>Choose one or more photos to add to this group.</p>
+                </div>
+                <div className="gallery-add">
+                  <input
+                    id="gallery-file-input"
+                    className="visually-hidden file-input"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    aria-label="Choose photos to add to this group"
+                    disabled={uploading || deleting || !uploadQueueLoaded}
+                    multiple
+                    onChange={handleFilesSelected}
+                  />
+                  <motion.label
+                    className="primary-button gallery-add-button"
+                    htmlFor="gallery-file-input"
                     whileTap={
                       shouldReduceMotion
                         ? undefined
@@ -743,96 +782,199 @@ export default function GroupGalleryPage() {
                           }
                     }
                   >
-                    {inviteBusy ? "Preparing invite…" : "Invite"}
-                  </motion.button>
+                    <span aria-hidden="true">＋</span>{" "}
+                    {!uploadQueueLoaded
+                      ? "Preparing uploads…"
+                      : uploading
+                        ? "Uploading photos…"
+                        : "Choose photos"}
+                  </motion.label>
+                  <p>JPEG, PNG, or WebP · up to 10 MB per photo</p>
                 </div>
-                {membershipError && (
-                  <p className="error" role="alert">
-                    {membershipError}
-                  </p>
-                )}
-                <ul className="member-list" aria-label="Group members">
-                  {members.map((member) => (
-                    <li key={member.user_id}>
-                      <span>{member.email || "Member"}</span>
-                      {member.is_owner ? (
-                        <span className="member-role">Owner</span>
-                      ) : (
-                        <motion.button
-                          className="member-remove-button"
-                          type="button"
-                          disabled={memberBusy === member.user_id}
-                          onClick={() => void removeMember(member)}
-                          whileTap={
-                            shouldReduceMotion
-                              ? undefined
-                              : {
-                                  scale: 0.98,
-                                  transition: { type: "spring", stiffness: 500, damping: 32 },
-                                }
-                          }
-                        >
-                          {memberBusy === member.user_id ? "Removing…" : "Remove"}
-                        </motion.button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </motion.section>
-            )}
+              </div>
 
-            {deleteError && (
-              <p className="error" role="alert">
-                {deleteError}
-              </p>
-            )}
-            {uploadQueueMessage && (
-              <p className="processing-error" role="status">
-                {uploadQueueMessage}
-              </p>
-            )}
-            {overview.failed_photo_ids.length > 0 && (
-              <p className="processing-error" role="status">
-                {overview.failed_photo_ids.length}{" "}
-                {overview.failed_photo_ids.length === 1 ? "photo needs" : "photos need"} to be
-                uploaded again because processing failed.
-              </p>
-            )}
-            {uploads.length > 0 && (
-              <motion.ul
-                className="upload-queue"
-                aria-label="Photo upload and processing status"
-                aria-live="polite"
-                layout={!shouldReduceMotion}
-              >
-                <AnimatePresence initial={false}>
-                  {uploads.map((upload) => (
-                    <motion.li
-                      className={`upload-queue-item upload-${upload.state}`}
-                      key={upload.id}
-                      layout={!shouldReduceMotion}
-                      initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
-                      transition={{
-                        duration: shouldReduceMotion ? 0 : 0.22,
-                        ease: [0.22, 1, 0.36, 1],
+              {uploadQueueMessage && (
+                <p className="processing-error" role="status">
+                  {uploadQueueMessage}
+                </p>
+              )}
+              {overview.failed_photo_ids.length > 0 && (
+                <p className="processing-error" role="status">
+                  {overview.failed_photo_ids.length}{" "}
+                  {overview.failed_photo_ids.length === 1 ? "photo needs" : "photos need"} to be
+                  uploaded again because processing failed.
+                </p>
+              )}
+              {uploads.length > 0 && (
+                <motion.ul
+                  className="upload-queue"
+                  aria-label="Photo upload and processing status"
+                  aria-live="polite"
+                  layout={!shouldReduceMotion}
+                >
+                  <AnimatePresence initial={false}>
+                    {uploads.map((upload) => (
+                      <motion.li
+                        className={`upload-queue-item upload-${upload.state}`}
+                        key={upload.id}
+                        layout={!shouldReduceMotion}
+                        initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                        transition={{
+                          duration: shouldReduceMotion ? 0 : 0.22,
+                          ease: [0.22, 1, 0.36, 1],
+                        }}
+                      >
+                        <span className="upload-queue-name">{upload.name}</span>
+                        <span className="upload-queue-status">
+                          {upload.message ?? upload.state}
+                          {upload.state === "error" && upload.file && upload.userId && (
+                            <button type="button" onClick={() => void retryUpload(upload)}>
+                              Retry
+                            </button>
+                          )}
+                        </span>
+                      </motion.li>
+                    ))}
+                  </AnimatePresence>
+                </motion.ul>
+              )}
+            </motion.section>
+
+            {typeof document !== "undefined" &&
+              createPortal(
+                <AnimatePresence>
+                  {groupPanelOpen && (
+                    <motion.div
+                      className="group-drawer-backdrop"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: shouldReduceMotion ? 0 : 0.18 }}
+                      onMouseDown={(event) => {
+                        if (event.target === event.currentTarget) setGroupPanelOpen(false);
                       }}
                     >
-                      <span className="upload-queue-name">{upload.name}</span>
-                      <span className="upload-queue-status">
-                        {upload.message ?? upload.state}
-                        {upload.state === "error" && upload.file && upload.userId && (
-                          <button type="button" onClick={() => void retryUpload(upload)}>
-                            Retry
+                      <motion.aside
+                        ref={groupPanelRef}
+                        id="group-details-panel"
+                        className="group-drawer-panel"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="group-drawer-title"
+                        tabIndex={-1}
+                        initial={shouldReduceMotion ? { opacity: 0 } : { x: "100%" }}
+                        animate={{ x: 0, opacity: 1 }}
+                        exit={shouldReduceMotion ? { opacity: 0 } : { x: "100%" }}
+                        transition={{
+                          type: "spring",
+                          stiffness: shouldReduceMotion ? 1000 : 340,
+                          damping: 34,
+                          mass: 0.85,
+                        }}
+                      >
+                        <div className="group-drawer-header">
+                          <div>
+                            <p className="eyebrow">GROUP ACCESS</p>
+                            <h2 id="group-drawer-title">Group</h2>
+                            <p>{group.name}</p>
+                          </div>
+                          <button
+                            ref={groupPanelCloseRef}
+                            className="group-drawer-close"
+                            type="button"
+                            aria-label="Close group details"
+                            onClick={() => setGroupPanelOpen(false)}
+                          >
+                            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                              <path d="m6 6 12 12M18 6 6 18" />
+                            </svg>
                           </button>
+                        </div>
+
+                        {group.is_owner && (
+                          <div className="group-drawer-actions">
+                            <motion.button
+                              className="primary-button invite-create-button"
+                              type="button"
+                              disabled={inviteBusy}
+                              onClick={() => void copyCurrentInviteLink()}
+                              whileTap={shouldReduceMotion ? undefined : { scale: 0.98 }}
+                            >
+                              {inviteBusy ? "Preparing invite…" : "Invite people"}
+                            </motion.button>
+                            <button
+                              className="danger-button"
+                              type="button"
+                              disabled={deleting || uploading}
+                              onClick={() => void deleteGroup()}
+                            >
+                              {deleting ? "Deleting group…" : "Delete group"}
+                            </button>
+                          </div>
                         )}
-                      </span>
-                    </motion.li>
-                  ))}
-                </AnimatePresence>
-              </motion.ul>
-            )}
+
+                        {deleteError && (
+                          <p className="error" role="alert">
+                            {deleteError}
+                          </p>
+                        )}
+                        {membershipError && (
+                          <p
+                            className={
+                              membershipError === "Invite link copied."
+                                ? "membership-notice"
+                                : "error"
+                            }
+                            role={membershipError === "Invite link copied." ? "status" : "alert"}
+                          >
+                            {membershipError}
+                          </p>
+                        )}
+
+                        <div className="group-drawer-member-heading">
+                          <h3>Members</h3>
+                          <span>{members.length}</span>
+                        </div>
+                        <ul className="member-list" aria-label="Group members">
+                          {members.map((member) => (
+                            <li key={member.user_id}>
+                              <div className="member-identity">
+                                <span className="member-avatar" aria-hidden="true">
+                                  {member.display_name?.trim().charAt(0).toUpperCase() ||
+                                    (member.is_owner ? "O" : "M")}
+                                </span>
+                                <span className="member-copy">
+                                  <span className="member-name">
+                                    {member.display_name ||
+                                      (member.is_owner ? "Group owner" : "Group member")}
+                                  </span>
+                                  <span className="member-role">
+                                    {member.is_owner ? "Owner" : "Member"}
+                                  </span>
+                                </span>
+                              </div>
+                              {group.is_owner && !member.is_owner && (
+                                <motion.button
+                                  className="member-remove-button"
+                                  type="button"
+                                  disabled={memberBusy === member.user_id}
+                                  onClick={() => void removeMember(member)}
+                                  whileTap={shouldReduceMotion ? undefined : { scale: 0.98 }}
+                                >
+                                  {memberBusy === member.user_id ? "Removing…" : "Remove"}
+                                </motion.button>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </motion.aside>
+                    </motion.div>
+                  )}
+                </AnimatePresence>,
+                document.body,
+              )}
 
             <motion.div
               className="collection-grid ios-collection-grid"

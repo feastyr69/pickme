@@ -19,9 +19,9 @@ type Group struct {
 }
 
 type GroupMember struct {
-	UserID  string `json:"user_id"`
-	Email   string `json:"email"`
-	IsOwner bool   `json:"is_owner"`
+	UserID      string `json:"user_id"`
+	DisplayName string `json:"display_name"`
+	IsOwner     bool   `json:"is_owner"`
 }
 
 type GroupInvitation struct {
@@ -130,11 +130,31 @@ func (s *GroupStore) ListGroupMembers(ctx context.Context, groupID string) ([]Gr
 		return cached, nil
 	}
 	rows, err := s.Pool.Query(ctx, `
-		SELECT u.id, COALESCE(u.email, ''), TRUE
+		SELECT u.id,
+			COALESCE(
+				NULLIF(BTRIM(u.raw_user_meta_data->>'name'), ''),
+				NULLIF(BTRIM(u.raw_user_meta_data->>'full_name'), ''),
+				NULLIF(BTRIM(u.raw_user_meta_data->>'display_name'), ''),
+				NULLIF(BTRIM(CONCAT_WS(' ',
+					NULLIF(BTRIM(u.raw_user_meta_data->>'given_name'), ''),
+					NULLIF(BTRIM(u.raw_user_meta_data->>'family_name'), '')
+				)), ''),
+				''
+			), TRUE
 		FROM groups g JOIN auth.users u ON u.id = g.owner_id
 		WHERE g.id = $1
 		UNION ALL
-		SELECT u.id, COALESCE(u.email, ''), FALSE
+		SELECT u.id,
+			COALESCE(
+				NULLIF(BTRIM(u.raw_user_meta_data->>'name'), ''),
+				NULLIF(BTRIM(u.raw_user_meta_data->>'full_name'), ''),
+				NULLIF(BTRIM(u.raw_user_meta_data->>'display_name'), ''),
+				NULLIF(BTRIM(CONCAT_WS(' ',
+					NULLIF(BTRIM(u.raw_user_meta_data->>'given_name'), ''),
+					NULLIF(BTRIM(u.raw_user_meta_data->>'family_name'), '')
+				)), ''),
+				''
+			), FALSE
 		FROM group_members gm JOIN auth.users u ON u.id = gm.user_id
 		WHERE gm.group_id = $1
 		ORDER BY 3 DESC, 2
@@ -147,7 +167,7 @@ func (s *GroupStore) ListGroupMembers(ctx context.Context, groupID string) ([]Gr
 	members := make([]GroupMember, 0)
 	for rows.Next() {
 		var member GroupMember
-		if err := rows.Scan(&member.UserID, &member.Email, &member.IsOwner); err != nil {
+		if err := rows.Scan(&member.UserID, &member.DisplayName, &member.IsOwner); err != nil {
 			return nil, fmt.Errorf("scan group member: %w", err)
 		}
 		members = append(members, member)
