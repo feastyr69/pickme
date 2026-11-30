@@ -129,6 +129,13 @@
   aspect-ratio: 1.12;
 }
 
+.ios-group-page .collection-cover.face-cover {
+  aspect-ratio: 1;
+  margin: 12px 12px 0;
+  border-radius: 30%;
+  box-shadow: 0 10px 24px #16211c14;
+}
+
 .ios-group-page .collection-badge {
   border-radius: 999px;
   background: #17191dcc;
@@ -195,6 +202,10 @@
 
   .ios-group-page .collection-cover {
     aspect-ratio: 0.95;
+  }
+
+  .ios-group-page .collection-cover.face-cover {
+    aspect-ratio: 1;
   }
 
   .ios-group-page .collection-card-copy {

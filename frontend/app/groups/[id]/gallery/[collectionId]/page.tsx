@@ -72,23 +72,7 @@ export default function CollectionGalleryPage() {
       setPhotos(results);
       if (collectionId === "no-faces") setTitle("No faces");
       else if (collectionId === "unprocessed") setTitle("Unprocessed");
-      else {
-        const overviewResponse = await fetch(
-          `${api}/api/groups/${encodeURIComponent(groupId)}/face-groups`,
-          {
-            headers: { Authorization: `Bearer ${token}` },
-            signal,
-          },
-        );
-        if (!overviewResponse.ok)
-          throw new Error((await overviewResponse.text()) || "Could not load collection details.");
-        const overview = (await overviewResponse.json()) as {
-          face_groups: { id: string; label: string }[];
-        };
-        setTitle(
-          overview.face_groups.find((face) => face.id === collectionId)?.label ?? "Face group",
-        );
-      }
+      else setTitle("Photos with this face");
     },
     [collectionId, groupId, router],
   );

@@ -21,7 +21,6 @@ type Group = { id: string; name: string; created_at: string; is_owner: boolean }
 type GroupMember = { user_id: string; email: string; is_owner: boolean };
 type FaceGroup = {
   id: string;
-  label: string;
   photo_count: number;
   preview_url: string;
   bbox: number[];
@@ -49,9 +48,9 @@ const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 const maxFileSize = 10 * 1024 * 1024;
 const maxConcurrentPhotoUploads = 3;
-const faceCoverAspectRatio = 1.28;
-const targetFaceWidth = 0.62;
-const targetFaceHeight = 0.7;
+const faceCoverAspectRatio = 1;
+const targetFaceWidth = 0.78;
+const targetFaceHeight = 0.78;
 const minFaceCoverZoom = 1;
 const maxFaceCoverZoom = 4;
 
@@ -843,30 +842,42 @@ export default function GroupGalleryPage() {
                     key={face.id}
                     className="ios-collection-motion-wrap"
                     variants={{
-                      hidden: { opacity: 0, y: shouldReduceMotion ? 0 : 10 },
-                      show: { opacity: 1, y: 0 },
-                    }}
-                    transition={{
-                      duration: shouldReduceMotion ? 0 : 0.25,
-                      ease: [0.22, 1, 0.36, 1],
+                      hidden: {
+                        opacity: 0,
+                        y: shouldReduceMotion ? 0 : 12,
+                        scale: shouldReduceMotion ? 1 : 0.92,
+                      },
+                      show: {
+                        opacity: 1,
+                        y: 0,
+                        scale: 1,
+                        transition: shouldReduceMotion
+                          ? { duration: 0 }
+                          : { type: "spring", stiffness: 340, damping: 26, mass: 0.8 },
+                      },
                     }}
                     whileHover={
                       shouldReduceMotion
                         ? undefined
-                        : { y: -3, transition: { type: "spring", stiffness: 360, damping: 30 } }
+                        : {
+                            y: -4,
+                            scale: 1.015,
+                            transition: { type: "spring", stiffness: 360, damping: 24 },
+                          }
                     }
                     whileTap={
                       shouldReduceMotion
                         ? undefined
                         : {
-                            scale: 0.99,
-                            transition: { type: "spring", stiffness: 500, damping: 32 },
+                            scale: 0.965,
+                            transition: { type: "spring", stiffness: 500, damping: 28 },
                           }
                     }
                   >
                     <Link
                       className="collection-card"
                       href={`/groups/${encodeURIComponent(groupId)}/gallery/${encodeURIComponent(face.id)}`}
+                      aria-label={`${face.photo_count} ${face.photo_count === 1 ? "photo" : "photos"} with this face`}
                     >
                       <div className="collection-cover face-cover">
                         <img
@@ -882,13 +893,11 @@ export default function GroupGalleryPage() {
                           }}
                           style={imageStyle}
                         />
-                        <span className="collection-badge">{face.photo_count}</span>
                       </div>
                       <div className="collection-card-copy">
-                        <h2>{face.label}</h2>
-                        <p>
+                        <h2>
                           {face.photo_count} {face.photo_count === 1 ? "photo" : "photos"}
-                        </p>
+                        </h2>
                       </div>
                     </Link>
                   </motion.div>
