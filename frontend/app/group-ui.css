@@ -25,12 +25,21 @@
 
 .ios-group-page .gallery-heading {
   align-items: flex-end;
-  margin: 34px 0 22px;
+  margin: 0 0 22px;
 }
 
-.ios-group-page .gallery-heading .eyebrow {
-  margin: 0 0 10px;
-  color: #78817c;
+.ios-group-page .gallery-heading-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.ios-group-page .group-page-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 26px;
 }
 
 .ios-group-page .gallery-heading h1 {
@@ -106,7 +115,7 @@
 
 .ios-group-page .group-panel-trigger {
   display: inline-flex;
-  min-height: 50px;
+  min-height: 44px;
   flex: 0 0 auto;
   align-items: center;
   gap: 10px;
@@ -535,8 +544,12 @@
   .ios-group-page .gallery-heading {
     align-items: flex-start;
     gap: 16px;
-    margin: 26px 0 20px;
+    margin: 0 0 20px;
     text-align: left;
+  }
+
+  .ios-group-page .group-page-navigation {
+    margin-bottom: 20px;
   }
 
   .ios-group-page .gallery-heading > div:first-child {
@@ -577,7 +590,6 @@
   .ios-group-page .group-panel-trigger {
     width: auto;
     min-height: 44px;
-    align-self: flex-end;
     justify-content: flex-start;
     padding: 0 12px;
   }
