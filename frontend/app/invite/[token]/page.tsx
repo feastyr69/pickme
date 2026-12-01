@@ -69,9 +69,7 @@ export default function InvitePage() {
       const result = (await response.json()) as { group_id: string };
       router.replace(`/groups/${encodeURIComponent(result.group_id)}`);
     } catch (acceptError) {
-      setError(
-        acceptError instanceof Error ? acceptError.message : "Could not accept this invitation.",
-      );
+      setError(acceptError instanceof Error ? acceptError.message : "Could not accept this invitation.");
       setAccepting(false);
     }
   }
@@ -125,11 +123,7 @@ export default function InvitePage() {
               {new Date(details.expires_at).toLocaleString()}. The link can be used by multiple
               people.
             </p>
-            {error && (
-              <p className="error" role="alert">
-                {error}
-              </p>
-            )}
+            {error && <p className="error" role="alert">{error}</p>}
             <button
               className="primary-button"
               type="button"

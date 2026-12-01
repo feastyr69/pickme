@@ -5,8 +5,8 @@ import { LoadingLabel } from "../components/Loading";
 import { supabase } from "../lib/supabase";
 
 export default function SignInPage() {
-  const [error, setError] = useState("");
   const [signingIn, setSigningIn] = useState(false);
+  const [error, setError] = useState("");
   async function signIn() {
     if (signingIn) return;
     if (!supabase) {
@@ -62,11 +62,7 @@ export default function SignInPage() {
             </>
           )}
         </button>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
+        {error && <p className="error" role="alert">{error}</p>}
         <p className="fine-print">Sign in to create a group or see the moments you’ve shared.</p>
       </section>
       <div className="photo-panel" aria-label="Colorful memory collage">

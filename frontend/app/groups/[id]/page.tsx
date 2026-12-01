@@ -18,6 +18,7 @@ import { LoadingLabel, Skeleton } from "../../../components/Loading";
 import { supabase } from "../../../lib/supabase";
 import { uploadPhoto } from "../../../lib/uploadPhoto";
 import { loadUploads, removeUpload, saveUpload, StoredUpload } from "../../../lib/uploadQueue";
+import { showToast, updateUploadSummary } from "../../../lib/toast";
 
 type Group = { id: string; name: string; created_at: string; is_owner: boolean };
 type GroupMember = { user_id: string; display_name: string; is_owner: boolean };
@@ -31,10 +32,12 @@ type Overview = {
   face_groups: FaceGroup[];
   photo_count: number;
   no_face_count: number;
+  unsure_count: number;
   unprocessed_count: number;
   pending_photo_ids: string[];
   processing_photo_ids: string[];
   failed_photo_ids: string[];
+  recluster_status: "idle" | "queued" | "running" | "complete" | "failed";
 };
 type UploadItem = {
   id: string;
@@ -130,10 +133,12 @@ const emptyOverview: Overview = {
   face_groups: [],
   photo_count: 0,
   no_face_count: 0,
+  unsure_count: 0,
   unprocessed_count: 0,
   pending_photo_ids: [],
   processing_photo_ids: [],
   failed_photo_ids: [],
+  recluster_status: "idle",
 };
 
 export default function GroupGalleryPage() {
@@ -143,13 +148,15 @@ export default function GroupGalleryPage() {
   const shouldReduceMotion = useReducedMotion();
   const [group, setGroup] = useState<Group | null>(null);
   const [overview, setOverview] = useState<Overview>(emptyOverview);
+  const [faceGroupSelectionMode, setFaceGroupSelectionMode] = useState(false);
+  const [selectedFaceGroupIDs, setSelectedFaceGroupIDs] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [uploads, setUploads] = useState<UploadItem[]>([]);
   const [uploading, setUploading] = useState(false);
   const [userId, setUserId] = useState("");
   const [uploadQueueLoaded, setUploadQueueLoaded] = useState(false);
-  const [uploadQueueMessage, setUploadQueueMessage] = useState("");
+  const [reclusterError, setReclusterError] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [members, setMembers] = useState<GroupMember[]>([]);
@@ -164,6 +171,85 @@ export default function GroupGalleryPage() {
   const uploadJobs = useRef<UploadItem[]>([]);
   const activeUploadJobs = useRef(0);
   const queuedOrRunningUploadIDs = useRef(new Set<string>());
+  const reclusterRequested = useRef(new Set<string>());
+  const notifiedUploadErrors = useRef(new Set<string>());
+  const previousUploadStates = useRef(new Map<string, UploadItem["state"]>());
+  const previousActiveUploadCount = useRef(0);
+  const uploadBatchNotice = useRef({ error: false, completion: false });
+  const reclusterFailureNotified = useRef(false);
+
+  useEffect(() => {
+    const active = uploads.filter((upload) => ["queued", "uploading", "processing"].includes(upload.state));
+    if (previousActiveUploadCount.current === 0 && active.length > 0) {
+      uploadBatchNotice.current = { error: false, completion: false };
+    }
+    const faceProcessingCount = new Set([
+      ...overview.pending_photo_ids,
+      ...overview.processing_photo_ids,
+    ]).size;
+    const queueProcessingCount = active.filter((upload) => upload.state === "processing").length;
+    const reclustering = ["queued", "running"].includes(overview.recluster_status);
+    const processing = Math.max(faceProcessingCount, queueProcessingCount, reclustering ? 1 : 0);
+    const queued = active.filter((upload) => upload.state === "queued").length;
+    const uploading = active.filter((upload) => upload.state === "uploading").length;
+    if (!queued && !uploading && !processing) {
+      updateUploadSummary(null);
+    } else {
+      updateUploadSummary({
+        queued,
+        uploading,
+        processing,
+      });
+    }
+
+    let hasNewFailure = false;
+    let hasNewCompletion = false;
+    for (const upload of uploads) {
+      const previous = previousUploadStates.current.get(upload.id);
+      if (upload.state === "error" && previous !== "error" && !notifiedUploadErrors.current.has(upload.id)) {
+        notifiedUploadErrors.current.add(upload.id);
+        hasNewFailure = true;
+      } else if (upload.state === "done" && previous === "processing") {
+        hasNewCompletion = true;
+      }
+      if (upload.state !== "error") notifiedUploadErrors.current.delete(upload.id);
+      previousUploadStates.current.set(upload.id, upload.state);
+    }
+    if (hasNewFailure && !uploadBatchNotice.current.error) {
+      uploadBatchNotice.current.error = true;
+      showToast("Some photos need attention.", "error");
+    }
+    if (hasNewCompletion && active.length === 0 && !uploadBatchNotice.current.completion) {
+      uploadBatchNotice.current.completion = true;
+      if (!uploadBatchNotice.current.error) showToast("Photos are ready.");
+    }
+    previousActiveUploadCount.current = active.length;
+  }, [uploads, overview.pending_photo_ids, overview.processing_photo_ids, overview.recluster_status]);
+
+  useEffect(() => () => updateUploadSummary(null), []);
+
+  useEffect(() => {
+    if (overview.recluster_status === "failed" && !reclusterFailureNotified.current) {
+      reclusterFailureNotified.current = true;
+      showToast("Photo grouping needs attention.", "error");
+    } else if (["idle", "queued", "running", "complete"].includes(overview.recluster_status)) {
+      reclusterFailureNotified.current = false;
+    }
+  }, [overview.recluster_status]);
+
+  useEffect(() => {
+    if (!faceGroupSelectionMode) return;
+
+    function handleSelectionKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape" || groupPanelOpen) return;
+      event.preventDefault();
+      setFaceGroupSelectionMode(false);
+      setSelectedFaceGroupIDs([]);
+    }
+
+    window.addEventListener("keydown", handleSelectionKeyDown);
+    return () => window.removeEventListener("keydown", handleSelectionKeyDown);
+  }, [faceGroupSelectionMode, groupPanelOpen]);
 
   useEffect(() => {
     if (!groupPanelOpen) return;
@@ -257,6 +343,21 @@ export default function GroupGalleryPage() {
     },
     [groupId, router],
   );
+
+  const requestRecluster = useCallback(async () => {
+    if (!supabase) throw new Error("Supabase is not configured.");
+    const { data, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    const token = data.session?.access_token;
+    if (!token) throw new Error("Sign in before rebuilding face groups.");
+    const response = await fetch(`${api}/api/groups/${encodeURIComponent(groupId)}/recluster`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!response.ok) throw new Error((await response.text()) || "Could not rebuild face groups.");
+    setReclusterError("");
+    await loadOverview();
+  }, [groupId, loadOverview]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -364,9 +465,7 @@ export default function GroupGalleryPage() {
       .catch((storageError: unknown) => {
         if (!cancelled) {
           console.error("Could not restore photo upload queue", storageError);
-          setUploadQueueMessage(
-            "Could not access saved uploads. New photos may not resume after a refresh.",
-          );
+          showToast("Some photos could not be restored.", "error");
           setUploadQueueLoaded(true);
         }
       });
@@ -384,14 +483,37 @@ export default function GroupGalleryPage() {
   }, [groupId, uploads]);
 
   useEffect(() => {
-    if (activePhotoIDs.size === 0) return;
+    if (activePhotoIDs.size === 0 && !["queued", "running"].includes(overview.recluster_status))
+      return;
     const interval = window.setInterval(() => {
       void loadOverview().catch((pollError: unknown) => {
         console.error("Could not refresh photo processing status", pollError);
       });
     }, 3000);
     return () => window.clearInterval(interval);
-  }, [activePhotoIDs, loadOverview]);
+  }, [activePhotoIDs, loadOverview, overview.recluster_status]);
+
+  useEffect(() => {
+    if (!uploadQueueLoaded || uploading) return;
+    const photoIDs = uploads
+      .filter((upload) => ["processing", "done"].includes(upload.state) && upload.photoId)
+      .map((upload) => upload.photoId as string)
+      .sort();
+    if (photoIDs.length === 0) return;
+    const signature = photoIDs.join(":");
+    if (reclusterRequested.current.has(signature)) return;
+    reclusterRequested.current.add(signature);
+    void requestRecluster().catch((failure: unknown) => {
+      reclusterRequested.current.delete(signature);
+      setReclusterError(
+        failure instanceof Error ? failure.message : "Could not rebuild face groups.",
+      );
+      if (!reclusterFailureNotified.current) {
+        reclusterFailureNotified.current = true;
+        showToast("Photo grouping needs attention.", "error");
+      }
+    });
+  }, [uploadQueueLoaded, uploading, uploads, requestRecluster]);
 
   async function processUpload(upload: UploadItem) {
     if (!upload.file || !upload.userId) {
@@ -678,6 +800,20 @@ export default function GroupGalleryPage() {
 
   const totalPhotos = overview.photo_count;
   const processingCount = activePhotoIDs.size;
+  const selectedFaceGroupSet = useMemo(() => new Set(selectedFaceGroupIDs), [selectedFaceGroupIDs]);
+
+  function toggleFaceGroupSelection(faceGroupID: string) {
+    setSelectedFaceGroupIDs((current) =>
+      current.includes(faceGroupID)
+        ? current.filter((id) => id !== faceGroupID)
+        : [...current, faceGroupID],
+    );
+  }
+
+  function finishFaceGroupSelection() {
+    setFaceGroupSelectionMode(false);
+    setSelectedFaceGroupIDs([]);
+  }
 
   return (
     <main className="groups-shell ios-group-page">
@@ -725,11 +861,10 @@ export default function GroupGalleryPage() {
             <div className="photo-upload-card">
               <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex-1">
-                  <Skeleton className="h-3 w-28 rounded-md" />
-                  <Skeleton className="mt-3 h-6 w-36 rounded-md" />
+                  <Skeleton className="h-6 w-36 rounded-md" />
                   <Skeleton className="mt-2 h-4 w-56 max-w-full rounded-md" />
                 </div>
-                <Skeleton className="h-[52px] w-full rounded-[16px] sm:w-44" />
+                <Skeleton className="h-12 w-44 rounded-[14px]" />
               </div>
             </div>
             <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -779,8 +914,7 @@ export default function GroupGalleryPage() {
               }}
             >
               <div className="photo-upload-heading">
-                <div>
-                  <p className="eyebrow">SHARE THE MOMENTS</p>
+                <div className="photo-upload-copy">
                   <h2 id="upload-title">Add photos</h2>
                   <p>Choose one or more photos to add to this group.</p>
                 </div>
@@ -798,6 +932,8 @@ export default function GroupGalleryPage() {
                   <motion.label
                     className="primary-button gallery-add-button"
                     htmlFor="gallery-file-input"
+                    aria-busy={!uploadQueueLoaded || uploading}
+                    aria-disabled={uploading || deleting || !uploadQueueLoaded}
                     whileTap={
                       shouldReduceMotion
                         ? undefined
@@ -807,47 +943,112 @@ export default function GroupGalleryPage() {
                           }
                     }
                   >
-                    <span aria-hidden="true">＋</span>{" "}
                     {!uploadQueueLoaded ? (
                       <LoadingLabel>Preparing uploads…</LoadingLabel>
                     ) : uploading ? (
                       <LoadingLabel>Uploading photos…</LoadingLabel>
                     ) : (
-                      "Choose photos"
+                      <>
+                        <svg
+                          aria-hidden="true"
+                          className="gallery-add-icon"
+                          viewBox="0 0 20 20"
+                          fill="none"
+                        >
+                          <path
+                            d="M3 5.75A1.75 1.75 0 0 1 4.75 4h10.5A1.75 1.75 0 0 1 17 5.75v8.5A1.75 1.75 0 0 1 15.25 16H4.75A1.75 1.75 0 0 1 3 14.25v-8.5Z"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                          />
+                          <circle cx="7" cy="8" r="1.25" fill="currentColor" />
+                          <path
+                            d="m4.25 14 3.4-3.3a1 1 0 0 1 1.4.02l1.48 1.52 1.2-1.2a1 1 0 0 1 1.42 0L16 13.9"
+                            stroke="currentColor"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="1.5"
+                          />
+                          <path
+                            d="M14.5 2.5v4m-2-2h4"
+                            stroke="currentColor"
+                            strokeLinecap="round"
+                            strokeWidth="1.5"
+                          />
+                        </svg>
+                        Choose photos
+                      </>
                     )}
                   </motion.label>
-                  <p>JPEG, PNG, or WebP · up to 10 MB per photo</p>
+                  <p>JPEG, PNG, or WebP · up to 10 MB each</p>
                 </div>
               </div>
 
-              {uploadQueueMessage && (
-                <p className="processing-error" role="status">
-                  {uploadQueueMessage}
-                </p>
+              {group?.is_owner && overview.face_groups.length > 0 && (
+                <div
+                  className="face-selection-controls"
+                  role="group"
+                  aria-label="Face group controls"
+                >
+                  <button
+                    className="face-selection-toggle"
+                    type="button"
+                    aria-pressed={faceGroupSelectionMode}
+                    aria-controls="face-group-collection"
+                    onClick={() => {
+                      if (faceGroupSelectionMode) {
+                        finishFaceGroupSelection();
+                      } else {
+                        setSelectedFaceGroupIDs([]);
+                        setFaceGroupSelectionMode(true);
+                      }
+                    }}
+                  >
+                    {faceGroupSelectionMode ? "Done" : "Select groups"}
+                  </button>
+                  {faceGroupSelectionMode && (
+                    <>
+                      <span className="face-selection-count" role="status" aria-live="polite">
+                        {selectedFaceGroupIDs.length} selected
+                      </span>
+                      {selectedFaceGroupIDs.length > 0 && (
+                        <div className="face-selection-actions">
+                          <button
+                            className={`face-selection-action face-selection-merge${selectedFaceGroupIDs.length > 1 ? " is-ready" : ""}`}
+                            type="button"
+                            disabled
+                            aria-label="Merge selected face groups (coming soon)"
+                            title="Coming soon"
+                          >
+                            Merge
+                          </button>
+                          <button
+                            className="face-selection-action face-selection-delete"
+                            type="button"
+                            disabled
+                            aria-label="Delete selected face groups (coming soon)"
+                            title="Coming soon"
+                          >
+                            Delete
+                          </button>
+                          <span className="face-selection-coming-soon">Coming soon</span>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
               )}
-              {overview.failed_photo_ids.length > 0 && (
-                <p className="processing-error" role="status">
-                  {overview.failed_photo_ids.length}{" "}
-                  {overview.failed_photo_ids.length === 1 ? "photo needs" : "photos need"} to be
-                  uploaded again because processing failed.
-                </p>
-              )}
+
               {uploads.length > 0 && (
                 <motion.ul
                   className="upload-queue"
-                  aria-label="Photo upload and processing status"
-                  aria-live="polite"
-                  aria-busy={uploads.some((upload) =>
-                    ["queued", "uploading", "processing"].includes(upload.state),
-                  )}
+                  aria-label="Photos selected for upload"
                   layout={!shouldReduceMotion}
                 >
                   <AnimatePresence initial={false}>
                     {uploads.map((upload) => (
                       <motion.li
-                        className={`upload-queue-item upload-${upload.state}`}
+                        className="upload-queue-item"
                         key={upload.id}
-                        aria-busy={["queued", "uploading", "processing"].includes(upload.state)}
                         layout={!shouldReduceMotion}
                         initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
                         animate={{ opacity: 1, y: 0 }}
@@ -858,18 +1059,13 @@ export default function GroupGalleryPage() {
                         }}
                       >
                         <span className="upload-queue-name">{upload.name}</span>
-                        <span className="upload-queue-status">
-                          {["queued", "uploading", "processing"].includes(upload.state) ? (
-                            <LoadingLabel>{upload.message ?? upload.state}</LoadingLabel>
-                          ) : (
-                            (upload.message ?? upload.state)
-                          )}
-                          {upload.state === "error" && upload.file && upload.userId && (
+                        {upload.state === "error" && upload.file && upload.userId && (
+                          <span className="upload-queue-status">
                             <button type="button" onClick={() => void retryUpload(upload)}>
                               Retry
                             </button>
-                          )}
-                        </span>
+                          </span>
+                        )}
                       </motion.li>
                     ))}
                   </AnimatePresence>
@@ -1042,8 +1238,40 @@ export default function GroupGalleryPage() {
                 document.body,
               )}
 
+            {overview.photo_count > 0 && (
+              <motion.div
+                className="collection-grid ios-collection-grid all-photos-option"
+                initial="hidden"
+                animate="show"
+              >
+                <motion.div
+                  className="ios-collection-motion-wrap"
+                  variants={{ hidden: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0 } }}
+                >
+                  <Link
+                    className="collection-card"
+                    href={`/groups/${encodeURIComponent(groupId)}/gallery/all`}
+                    aria-label={`View all ${overview.photo_count} photos`}
+                  >
+                    <div className="collection-cover no-face-cover">
+                      <span aria-hidden="true">▧</span>
+                      <span className="collection-badge">{overview.photo_count}</span>
+                    </div>
+                    <div className="collection-card-copy">
+                      <h2>View all photos</h2>
+                      <p>Available as soon as uploads finish</p>
+                    </div>
+                  </Link>
+                </motion.div>
+              </motion.div>
+            )}
+            <h2 className="collection-section-heading" aria-live="polite">
+              {overview.face_groups.length} {overview.face_groups.length === 1 ? "face" : "faces"}{" "}
+              found
+            </h2>
             <motion.div
               className="collection-grid ios-collection-grid"
+              id="face-group-collection"
               aria-label="Photo collections"
               role="group"
               initial="hidden"
@@ -1061,6 +1289,52 @@ export default function GroupGalleryPage() {
               {overview.face_groups.map((face) => {
                 const [width = 0, height = 0] = previewDimensions[face.id] ?? [];
                 const imageStyle = getFaceCoverStyle(face.bbox, width, height);
+                const selected = selectedFaceGroupSet.has(face.id);
+                const faceLabel = `${face.photo_count} ${face.photo_count === 1 ? "photo" : "photos"} with this face`;
+                const faceGroupHref = `/groups/${encodeURIComponent(groupId)}/gallery/${encodeURIComponent(face.id)}`;
+                const faceCardContent = (
+                  <div className="face-cover-shell">
+                    <div
+                      className="collection-cover face-cover"
+                      style={{ clipPath: getFaceBlobClipPath(face.id) }}
+                    >
+                      <img
+                        src={face.preview_url}
+                        alt=""
+                        loading="lazy"
+                        onLoad={(event) => {
+                          const { naturalWidth, naturalHeight } = event.currentTarget;
+                          setPreviewDimensions((current) => ({
+                            ...current,
+                            [face.id]: [naturalWidth, naturalHeight],
+                          }));
+                        }}
+                        style={imageStyle}
+                      />
+                    </div>
+                    <span className="face-photo-sticker" aria-hidden="true">
+                      {face.photo_count} {face.photo_count === 1 ? "photo" : "photos"}
+                    </span>
+                    {faceGroupSelectionMode && (
+                      <span
+                        className={`face-select-indicator${selected ? " is-selected" : ""}`}
+                        aria-hidden="true"
+                      >
+                        {selected && (
+                          <svg viewBox="0 0 20 20" fill="none">
+                            <path
+                              d="m4.5 10 3.7 3.7 7.3-7.4"
+                              stroke="currentColor"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth="2"
+                            />
+                          </svg>
+                        )}
+                      </span>
+                    )}
+                  </div>
+                );
                 return (
                   <motion.div
                     key={face.id}
@@ -1081,7 +1355,7 @@ export default function GroupGalleryPage() {
                       },
                     }}
                     whileHover={
-                      shouldReduceMotion
+                      shouldReduceMotion || faceGroupSelectionMode
                         ? undefined
                         : {
                             y: -4,
@@ -1093,40 +1367,49 @@ export default function GroupGalleryPage() {
                       shouldReduceMotion
                         ? undefined
                         : {
-                            scale: 0.965,
+                            scale: faceGroupSelectionMode ? 0.98 : 0.965,
                             transition: { type: "spring", stiffness: 500, damping: 28 },
                           }
                     }
                   >
-                    <Link
-                      className="collection-card face-collection-card text-center"
-                      href={`/groups/${encodeURIComponent(groupId)}/gallery/${encodeURIComponent(face.id)}`}
-                      aria-label={`${face.photo_count} ${face.photo_count === 1 ? "photo" : "photos"} with this face`}
+                    <motion.div
+                      className="face-group-select-motion"
+                      animate={
+                        selected && !shouldReduceMotion ? { rotate: [-0.8, 0.8] } : { rotate: 0 }
+                      }
+                      transition={
+                        selected && !shouldReduceMotion
+                          ? {
+                              rotate: {
+                                duration: 0.18,
+                                ease: "easeInOut",
+                                repeat: Infinity,
+                                repeatType: "mirror",
+                              },
+                            }
+                          : { rotate: { duration: 0.16, ease: [0.22, 1, 0.36, 1] } }
+                      }
                     >
-                      <div
-                        className="collection-cover face-cover max-[520px]:mx-auto! max-[520px]:mt-0! max-[520px]:w-[calc(100%_-_16px)]! max-[520px]:aspect-square!"
-                        style={{ clipPath: getFaceBlobClipPath(face.id) }}
-                      >
-                        <img
-                          src={face.preview_url}
-                          alt=""
-                          loading="lazy"
-                          onLoad={(event) => {
-                            const { naturalWidth, naturalHeight } = event.currentTarget;
-                            setPreviewDimensions((current) => ({
-                              ...current,
-                              [face.id]: [naturalWidth, naturalHeight],
-                            }));
-                          }}
-                          style={imageStyle}
-                        />
-                      </div>
-                      <div className="collection-card-copy max-[520px]:px-1.5! max-[520px]:pt-0.5! max-[520px]:pb-1!">
-                        <h2 className="max-[520px]:mb-0! max-[520px]:overflow-hidden! max-[520px]:text-xs! max-[520px]:leading-4! max-[520px]:tracking-[-0.01em]! max-[520px]:text-ellipsis! max-[520px]:whitespace-nowrap!">
-                          {face.photo_count} {face.photo_count === 1 ? "photo" : "photos"}
-                        </h2>
-                      </div>
-                    </Link>
+                      {faceGroupSelectionMode ? (
+                        <button
+                          className="face-collection-card face-select-card"
+                          type="button"
+                          aria-pressed={selected}
+                          aria-label={`${selected ? "Deselect" : "Select"} ${faceLabel}`}
+                          onClick={() => toggleFaceGroupSelection(face.id)}
+                        >
+                          {faceCardContent}
+                        </button>
+                      ) : (
+                        <Link
+                          className="face-collection-card"
+                          href={faceGroupHref}
+                          aria-label={faceLabel}
+                        >
+                          {faceCardContent}
+                        </Link>
+                      )}
+                    </motion.div>
                   </motion.div>
                 );
               })}
@@ -1203,9 +1486,47 @@ export default function GroupGalleryPage() {
                 </motion.div>
               )}
             </motion.div>
+            {overview.unsure_count > 0 && (
+              <section aria-labelledby="unsure-section-title">
+                <h2 id="unsure-section-title" className="collection-section-heading">
+                  Faces we might have missed
+                </h2>
+                <motion.div
+                  className="collection-grid ios-collection-grid"
+                  aria-label="Faces we might have missed"
+                  role="group"
+                  initial="hidden"
+                  animate="show"
+                >
+                  <motion.div
+                    className="ios-collection-motion-wrap"
+                    variants={{ hidden: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0 } }}
+                    transition={{
+                      duration: shouldReduceMotion ? 0 : 0.25,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                  >
+                    <Link
+                      className="collection-card"
+                      href={`/groups/${encodeURIComponent(groupId)}/gallery/unsure`}
+                    >
+                      <div className="collection-cover unprocessed-cover">
+                        <span aria-hidden="true">?</span>
+                        <span className="collection-badge">{overview.unsure_count}</span>
+                      </div>
+                      <div className="collection-card-copy">
+                        <h2>Unsure</h2>
+                        <p>Faces found in only one photo</p>
+                      </div>
+                    </Link>
+                  </motion.div>
+                </motion.div>
+              </section>
+            )}
             {overview.face_groups.length === 0 &&
               overview.no_face_count === 0 &&
               overview.unprocessed_count === 0 &&
+              overview.unsure_count === 0 &&
               processingCount === 0 && (
                 <div className="gallery-empty">
                   <span className="empty-mark" aria-hidden="true">
@@ -1215,10 +1536,28 @@ export default function GroupGalleryPage() {
                   <p>Add photos to find people and group the moments they share.</p>
                 </div>
               )}
-            {processingCount > 0 && (
-              <p className="state processing-state" role="status">
-                Photos are processing in the background. Collections update automatically.
-              </p>
+            {(reclusterError || overview.recluster_status === "failed") && (
+              <div className="mt-4 flex justify-end">
+                <button
+                  className="text-sm font-semibold text-[#9d3027] underline underline-offset-2"
+                  type="button"
+                  onClick={() =>
+                    void requestRecluster().catch((failure: unknown) => {
+                      setReclusterError(
+                        failure instanceof Error
+                          ? failure.message
+                          : "Could not rebuild face groups.",
+                      );
+                      if (!reclusterFailureNotified.current) {
+                        reclusterFailureNotified.current = true;
+                        showToast("Photo grouping needs attention.", "error");
+                      }
+                    })
+                  }
+                >
+                  Try again
+                </button>
+              </div>
             )}
           </>
         ) : null}

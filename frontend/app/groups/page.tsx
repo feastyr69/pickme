@@ -212,19 +212,11 @@ export default function GroupsPage() {
           </motion.button>
         </motion.form>
 
-        <AnimatePresence initial={false}>
-          {error && (
-            <motion.p
-              className="ios-error mt-4 rounded-2xl border border-[#f2d5d2] bg-[#fff5f3] px-4 py-3 text-sm leading-6 text-[#9d3027]"
-              role="alert"
-              initial={shouldReduceMotion ? false : { opacity: 0, y: -5 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -5 }}
-            >
-              {error}
-            </motion.p>
-          )}
-        </AnimatePresence>
+        {error && (
+          <p className="ios-error mt-4 rounded-2xl border border-[#f2d5d2] bg-[#fff5f3] px-4 py-3 text-sm leading-6 text-[#9d3027]" role="alert">
+            {error}
+          </p>
+        )}
 
         {loading ? (
           <div

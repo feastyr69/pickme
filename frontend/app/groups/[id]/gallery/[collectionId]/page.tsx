@@ -30,9 +30,9 @@ export default function CollectionGalleryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [downloadError, setDownloadError] = useState("");
+  const [deleteError, setDeleteError] = useState("");
   const [downloading, setDownloading] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState("");
   const [isOwner, setIsOwner] = useState(false);
   const downloadButtonRef = useRef<HTMLButtonElement>(null);
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
@@ -49,11 +49,15 @@ export default function CollectionGalleryPage() {
         return;
       }
       const suffix =
-        collectionId === "no-faces"
-          ? "no-face-photos"
-          : collectionId === "unprocessed"
-            ? "unprocessed-photos"
-            : `face-groups/${encodeURIComponent(collectionId)}/photos`;
+        collectionId === "all"
+          ? "photos"
+          : collectionId === "no-faces"
+            ? "no-face-photos"
+            : collectionId === "unprocessed"
+              ? "unprocessed-photos"
+              : collectionId === "unsure"
+                ? "unsure-photos"
+                : `face-groups/${encodeURIComponent(collectionId)}/photos`;
       const [response, groupsResponse] = await Promise.all([
         fetch(`${api}/api/groups/${encodeURIComponent(groupId)}/${suffix}`, {
           headers: { Authorization: `Bearer ${token}` },
@@ -71,8 +75,10 @@ export default function CollectionGalleryPage() {
       setIsOwner(currentGroup.is_owner);
       const results = (await response.json()) as Photo[];
       setPhotos(results);
-      if (collectionId === "no-faces") setTitle("No faces");
+      if (collectionId === "all") setTitle("All photos");
+      else if (collectionId === "no-faces") setTitle("No faces");
       else if (collectionId === "unprocessed") setTitle("Unprocessed");
+      else if (collectionId === "unsure") setTitle("Unsure");
       else setTitle("Photos with this face");
     },
     [collectionId, groupId, router],
@@ -139,9 +145,7 @@ export default function CollectionGalleryPage() {
       window.location.assign(downloadURL);
     } catch (downloadFailure) {
       setDownloadError(
-        downloadFailure instanceof Error
-          ? downloadFailure.message
-          : "Could not download this photo.",
+        downloadFailure instanceof Error ? downloadFailure.message : "Could not download this photo.",
       );
     } finally {
       setDownloading(false);
@@ -249,19 +253,6 @@ export default function CollectionGalleryPage() {
             </span>
           )}
         </motion.div>
-        <AnimatePresence initial={false}>
-          {downloadError && (
-            <motion.p
-              className="ios-gallery-error mb-5 rounded-2xl border border-[#f2d5d2] bg-[#fff5f3] px-4 py-3 text-sm leading-6 text-[#9d3027]"
-              role="alert"
-              initial={shouldReduceMotion ? false : { opacity: 0, y: -5 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -5 }}
-            >
-              {downloadError}
-            </motion.p>
-          )}
-        </AnimatePresence>
         {loading ? (
           <div
             className="ios-photo-loading grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4"
@@ -360,8 +351,6 @@ export default function CollectionGalleryPage() {
                   type="button"
                   onClick={() => {
                     setActivePhoto(photo);
-                    setDownloadError("");
-                    setDeleteError("");
                   }}
                   aria-label={`View photo added ${photoDate}`}
                   variants={{
@@ -473,14 +462,8 @@ export default function CollectionGalleryPage() {
                   </button>
                 </div>
               </div>
-              {deleteError && (
-                <p
-                  className="ios-lightbox-error rounded-xl border border-[#ffb7ad]/20 bg-[#8f302a] px-4 py-2.5 text-sm text-white"
-                  role="alert"
-                >
-                  {deleteError}
-                </p>
-              )}
+              {downloadError && <p className="ios-lightbox-error mt-3 rounded-xl border border-[#ffb7ad]/20 bg-[#8f302a] px-4 py-2.5 text-sm text-white" role="alert">{downloadError}</p>}
+              {deleteError && <p className="ios-lightbox-error mt-3 rounded-xl border border-[#ffb7ad]/20 bg-[#8f302a] px-4 py-2.5 text-sm text-white" role="alert">{deleteError}</p>}
               <img
                 className="ios-lightbox-image mx-auto block max-h-[calc(100dvh-100px)] max-w-full rounded-[14px] object-contain sm:max-h-[calc(100dvh-112px)] sm:rounded-[18px]"
                 src={activePhoto.preview_url}
