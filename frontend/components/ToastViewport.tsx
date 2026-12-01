@@ -43,7 +43,7 @@ export default function ToastViewport() {
 
   return (
     <div
-      className="pointer-events-none fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-3 z-[100] flex w-[min(18rem,calc(100vw-1.5rem))] flex-col items-end sm:bottom-6 sm:right-6 sm:w-80"
+      className="pointer-events-none fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-3 z-[100] flex w-[min(18rem,calc(100vw-1.5rem))] flex-col items-end gap-2 sm:bottom-6 sm:right-6 sm:w-80"
       aria-label="Notifications"
     >
       <AnimatePresence initial={false}>
@@ -52,16 +52,18 @@ export default function ToastViewport() {
             key={item.id}
             layout
             className="relative w-full"
-            style={{ zIndex: index + 1, marginTop: index === 0 ? 0 : -24 }}
-            initial={reduceMotion ? false : { opacity: 0, y: 24, scale: 0.9, rotateX: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduceMotion ? undefined : { opacity: 0, y: 18, scale: 0.94 }}
+            style={{ zIndex: index + 1 }}
+            initial={reduceMotion ? false : { opacity: 0, x: 54, y: 10, scale: 0.94 }}
+            animate={reduceMotion
+              ? { opacity: 1, x: 0, y: 0, scale: 1 }
+              : { opacity: 1, x: [54, -10, 0], y: [10, -9, 0], scale: [0.94, 1.025, 1] }}
+            exit={reduceMotion ? undefined : { opacity: 0, x: 24, y: -5, scale: 0.97 }}
             transition={reduceMotion ? { duration: 0 } : {
-              type: "spring",
-              stiffness: 560,
-              damping: 23,
-              mass: 0.72,
-              bounce: 0.42,
+              opacity: { duration: 0.16 },
+              x: { type: "tween", duration: 0.48, times: [0, 0.72, 1], ease: [0.22, 0.8, 0.2, 1] },
+              y: { type: "tween", duration: 0.48, times: [0, 0.58, 1], ease: [0.22, 0.8, 0.2, 1] },
+              scale: { type: "tween", duration: 0.48, times: [0, 0.68, 1], ease: [0.22, 0.8, 0.2, 1] },
+              layout: { type: "spring", stiffness: 560, damping: 32, mass: 0.8 },
             }}
           >
             <LiquidGlass
@@ -84,7 +86,7 @@ export default function ToastViewport() {
               {item.kind !== "info" && (
                 <button
                   type="button"
-                  className="grid size-8 shrink-0 place-items-center text-base leading-none text-neutral-500 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2"
+                  className="grid size-8 shrink-0 appearance-none place-items-center border-0 bg-transparent p-0 text-base leading-none text-neutral-500 shadow-none outline-none transition-transform hover:scale-110 hover:text-neutral-900 focus-visible:scale-110 focus-visible:text-neutral-900 focus-visible:outline-none"
                   aria-label="Dismiss notification"
                   onClick={() => setItems((current) => current.filter((toast) => toast.id !== item.id))}
                 >×</button>
