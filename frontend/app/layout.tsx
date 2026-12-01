@@ -3,6 +3,7 @@ import "./styles.css";
 import "./group-ui.css";
 import "./loading.css";
 import "./logo.css";
+import ToastViewport from "../components/ToastViewport";
 
 export const metadata: Metadata = {
   title: "pickME — Event photos together",
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>{children}<ToastViewport /></body>
     </html>
   );
 }

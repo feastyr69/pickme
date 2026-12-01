@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { LoadingLabel, Skeleton } from "../../../components/Loading";
 import { supabase } from "../../../lib/supabase";
+import { showToast } from "../../../lib/toast";
 
 type InviteDetails = { group_id: string; group_name: string; expires_at: string };
 
@@ -50,7 +51,7 @@ export default function InvitePage() {
 
   async function acceptInvite() {
     if (!supabase) {
-      setError("Supabase is not configured.");
+      showToast("Supabase is not configured.", "error");
       return;
     }
     setAccepting(true);
@@ -69,9 +70,7 @@ export default function InvitePage() {
       const result = (await response.json()) as { group_id: string };
       router.replace(`/groups/${encodeURIComponent(result.group_id)}`);
     } catch (acceptError) {
-      setError(
-        acceptError instanceof Error ? acceptError.message : "Could not accept this invitation.",
-      );
+      showToast(acceptError instanceof Error ? acceptError.message : "Could not accept this invitation.", "error");
       setAccepting(false);
     }
   }
@@ -125,11 +124,6 @@ export default function InvitePage() {
               {new Date(details.expires_at).toLocaleString()}. The link can be used by multiple
               people.
             </p>
-            {error && (
-              <p className="error" role="alert">
-                {error}
-              </p>
-            )}
             <button
               className="primary-button"
               type="button"

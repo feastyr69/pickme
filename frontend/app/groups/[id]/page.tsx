@@ -18,6 +18,7 @@ import { LoadingLabel, Skeleton } from "../../../components/Loading";
 import { supabase } from "../../../lib/supabase";
 import { uploadPhoto } from "../../../lib/uploadPhoto";
 import { loadUploads, removeUpload, saveUpload, StoredUpload } from "../../../lib/uploadQueue";
+import { showToast, updateUploadSummary } from "../../../lib/toast";
 
 type Group = { id: string; name: string; created_at: string; is_owner: boolean };
 type GroupMember = { user_id: string; display_name: string; is_owner: boolean };
@@ -172,6 +173,35 @@ export default function GroupGalleryPage() {
   const activeUploadJobs = useRef(0);
   const queuedOrRunningUploadIDs = useRef(new Set<string>());
   const reclusterRequested = useRef(new Set<string>());
+  const notifiedUploadErrors = useRef(new Set<string>());
+  const previousUploadStates = useRef(new Map<string, UploadItem["state"]>());
+
+  useEffect(() => {
+    const active = uploads.filter((upload) => ["queued", "uploading", "processing"].includes(upload.state));
+    if (!active.length) {
+      updateUploadSummary(null);
+    } else {
+      updateUploadSummary({
+        queued: active.filter((upload) => upload.state === "queued").length,
+        uploading: active.filter((upload) => upload.state === "uploading").length,
+        processing: active.filter((upload) => upload.state === "processing").length,
+      });
+    }
+
+    for (const upload of uploads) {
+      const previous = previousUploadStates.current.get(upload.id);
+      if (upload.state === "error" && previous !== "error" && !notifiedUploadErrors.current.has(upload.id)) {
+        notifiedUploadErrors.current.add(upload.id);
+        showToast(`${upload.name}: ${upload.message ?? "Could not upload this photo."}`, "error");
+      } else if (upload.state === "done" && previous === "processing") {
+        showToast(`${upload.name} is ready in a collection.`);
+      }
+      if (upload.state !== "error") notifiedUploadErrors.current.delete(upload.id);
+      previousUploadStates.current.set(upload.id, upload.state);
+    }
+  }, [uploads]);
+
+  useEffect(() => () => updateUploadSummary(null), []);
 
   useEffect(() => {
     if (!faceGroupSelectionMode) return;
@@ -673,9 +703,7 @@ export default function GroupGalleryPage() {
       }
       router.replace("/groups");
     } catch (deleteFailure) {
-      setDeleteError(
-        deleteFailure instanceof Error ? deleteFailure.message : "Could not delete this group.",
-      );
+      showToast(deleteFailure instanceof Error ? deleteFailure.message : "Could not delete this group.", "error");
     } finally {
       setDeleting(false);
     }
@@ -698,11 +726,9 @@ export default function GroupGalleryPage() {
       const invitation = (await response.json()) as { token: string };
       const link = new URL(`/invite/${encodeURIComponent(invitation.token)}`, location.origin).href;
       await navigator.clipboard.writeText(link);
-      setMembershipError("Invite link copied.");
+      showToast("Invite link copied.");
     } catch (inviteFailure) {
-      setMembershipError(
-        inviteFailure instanceof Error ? inviteFailure.message : "Could not copy the invite link.",
-      );
+      showToast(inviteFailure instanceof Error ? inviteFailure.message : "Could not copy the invite link.", "error");
     } finally {
       setInviteBusy(false);
     }
@@ -724,9 +750,7 @@ export default function GroupGalleryPage() {
       if (!response.ok) throw new Error((await response.text()) || "Could not remove member.");
       setMembers((current) => current.filter((item) => item.user_id !== member.user_id));
     } catch (removeFailure) {
-      setMembershipError(
-        removeFailure instanceof Error ? removeFailure.message : "Could not remove member.",
-      );
+      showToast(removeFailure instanceof Error ? removeFailure.message : "Could not remove member.", "error");
     } finally {
       setMemberBusy("");
     }

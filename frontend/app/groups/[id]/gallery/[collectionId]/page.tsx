@@ -7,6 +7,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import GroupHeader from "../../../../../components/GroupHeader";
 import { LoadingLabel, Skeleton } from "../../../../../components/Loading";
 import { supabase } from "../../../../../lib/supabase";
+import { showToast } from "../../../../../lib/toast";
 
 type Photo = {
   id: string;
@@ -29,10 +30,8 @@ export default function CollectionGalleryPage() {
   const [activePhoto, setActivePhoto] = useState<Photo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [downloadError, setDownloadError] = useState("");
   const [downloading, setDownloading] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState("");
   const [isOwner, setIsOwner] = useState(false);
   const downloadButtonRef = useRef<HTMLButtonElement>(null);
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
@@ -130,7 +129,6 @@ export default function CollectionGalleryPage() {
 
   async function downloadOriginal(photo: Photo) {
     setDownloading(true);
-    setDownloadError("");
     try {
       const { data, error: sessionError } = await supabase!.auth.getSession();
       if (sessionError) throw sessionError;
@@ -144,11 +142,7 @@ export default function CollectionGalleryPage() {
       const { download_url: downloadURL } = (await response.json()) as { download_url: string };
       window.location.assign(downloadURL);
     } catch (downloadFailure) {
-      setDownloadError(
-        downloadFailure instanceof Error
-          ? downloadFailure.message
-          : "Could not download this photo.",
-      );
+      showToast(downloadFailure instanceof Error ? downloadFailure.message : "Could not download this photo.", "error");
     } finally {
       setDownloading(false);
     }
@@ -158,7 +152,6 @@ export default function CollectionGalleryPage() {
     if (!window.confirm("Delete this photo permanently? This cannot be undone.")) return;
 
     setDeleting(true);
-    setDeleteError("");
     try {
       const { data, error: sessionError } = await supabase!.auth.getSession();
       if (sessionError) throw sessionError;
@@ -173,7 +166,7 @@ export default function CollectionGalleryPage() {
       setPhotos((current) => current.filter((item) => item.id !== photo.id));
       setActivePhoto(null);
     } catch (failure) {
-      setDeleteError(failure instanceof Error ? failure.message : "Could not delete this photo.");
+      showToast(failure instanceof Error ? failure.message : "Could not delete this photo.", "error");
     } finally {
       setDeleting(false);
     }
@@ -255,19 +248,6 @@ export default function CollectionGalleryPage() {
             </span>
           )}
         </motion.div>
-        <AnimatePresence initial={false}>
-          {downloadError && (
-            <motion.p
-              className="ios-gallery-error mb-5 rounded-2xl border border-[#f2d5d2] bg-[#fff5f3] px-4 py-3 text-sm leading-6 text-[#9d3027]"
-              role="alert"
-              initial={shouldReduceMotion ? false : { opacity: 0, y: -5 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -5 }}
-            >
-              {downloadError}
-            </motion.p>
-          )}
-        </AnimatePresence>
         {loading ? (
           <div
             className="ios-photo-loading grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4"
@@ -366,8 +346,6 @@ export default function CollectionGalleryPage() {
                   type="button"
                   onClick={() => {
                     setActivePhoto(photo);
-                    setDownloadError("");
-                    setDeleteError("");
                   }}
                   aria-label={`View photo added ${photoDate}`}
                   variants={{
@@ -479,14 +457,6 @@ export default function CollectionGalleryPage() {
                   </button>
                 </div>
               </div>
-              {deleteError && (
-                <p
-                  className="ios-lightbox-error rounded-xl border border-[#ffb7ad]/20 bg-[#8f302a] px-4 py-2.5 text-sm text-white"
-                  role="alert"
-                >
-                  {deleteError}
-                </p>
-              )}
               <img
                 className="ios-lightbox-image mx-auto block max-h-[calc(100dvh-100px)] max-w-full rounded-[14px] object-contain sm:max-h-[calc(100dvh-112px)] sm:rounded-[18px]"
                 src={activePhoto.preview_url}

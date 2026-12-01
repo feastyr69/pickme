@@ -8,6 +8,7 @@ import { animate } from "animejs";
 import GroupHeader from "../../components/GroupHeader";
 import { LoadingLabel, Skeleton } from "../../components/Loading";
 import { supabase } from "../../lib/supabase";
+import { showToast } from "../../lib/toast";
 
 type Group = { id: string; name: string; created_at: string; is_owner: boolean };
 const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
@@ -112,8 +113,9 @@ export default function GroupsPage() {
       const group = (await response.json()) as Group;
       setGroups((current) => [group, ...current]);
       setName("");
+      showToast("Group created.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create group");
+      showToast(err instanceof Error ? err.message : "Could not create group", "error");
     } finally {
       setCreating(false);
     }
@@ -212,19 +214,11 @@ export default function GroupsPage() {
           </motion.button>
         </motion.form>
 
-        <AnimatePresence initial={false}>
-          {error && (
-            <motion.p
-              className="ios-error mt-4 rounded-2xl border border-[#f2d5d2] bg-[#fff5f3] px-4 py-3 text-sm leading-6 text-[#9d3027]"
-              role="alert"
-              initial={shouldReduceMotion ? false : { opacity: 0, y: -5 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -5 }}
-            >
-              {error}
-            </motion.p>
-          )}
-        </AnimatePresence>
+        {error && (
+          <p className="ios-error mt-4 rounded-2xl border border-[#f2d5d2] bg-[#fff5f3] px-4 py-3 text-sm leading-6 text-[#9d3027]" role="alert">
+            {error}
+          </p>
+        )}
 
         {loading ? (
           <div
