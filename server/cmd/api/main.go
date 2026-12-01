@@ -62,6 +62,20 @@ func main() {
 	photoProcessor := &services.PhotoProcessor{Extractor: faceExtractor, Photos: photoStore, Threshold: faceMatchThreshold}
 	pool := services.NewWorkerPool(100, photoProcessor)
 	pool.Start(5)
+	pendingPhotos, err := photoStore.RecoverInterruptedPhotos(context.Background())
+	if err != nil {
+		log.Fatalf("Could not recover pending photo work: %v", err)
+	}
+	for _, photo := range pendingPhotos {
+		pool.JobQueue <- services.ImageJob{GroupID: photo.GroupID, PhotoID: photo.ID, PreviewURL: photo.PreviewURL}
+	}
+	groupsNeedingRecluster, err := photoStore.ListGroupsNeedingRecluster(context.Background())
+	if err != nil {
+		log.Fatalf("Could not recover pending reclustering: %v", err)
+	}
+	for _, groupID := range groupsNeedingRecluster {
+		pool.EnqueueRecluster(groupID)
+	}
 
 	uploadHandler := &handlers.UploadHandler{
 		WorkerPool: pool,
@@ -78,8 +92,10 @@ func main() {
 	mux.Handle("POST /api/uploads/complete", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.CompleteUpload)))
 	mux.Handle("GET /api/groups/{id}/photos", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.ListGroupPhotos)))
 	mux.Handle("GET /api/groups/{id}/face-groups", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.ListFaceGroups)))
+	mux.Handle("POST /api/groups/{id}/recluster", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.ReclusterFaceGroups)))
 	mux.Handle("GET /api/groups/{id}/face-groups/{clusterID}/photos", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.ListFaceClusterPhotos)))
 	mux.Handle("GET /api/groups/{id}/no-face-photos", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.ListNoFacePhotos)))
+	mux.Handle("GET /api/groups/{id}/unsure-photos", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.ListUnsurePhotos)))
 	mux.Handle("GET /api/groups/{id}/unprocessed-photos", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.ListUnprocessedPhotos)))
 	mux.Handle("GET /api/photos/{id}/download", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.DownloadOriginal)))
 	mux.Handle("DELETE /api/photos/{id}", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.DeletePhoto)))

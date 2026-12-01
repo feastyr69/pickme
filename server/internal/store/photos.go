@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"math"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -113,10 +113,12 @@ type FaceGroupOverview struct {
 	FaceGroups         []FaceGroup `json:"face_groups"`
 	PhotoCount         int         `json:"photo_count"`
 	NoFaceCount        int         `json:"no_face_count"`
+	UnsureCount        int         `json:"unsure_count"`
 	UnprocessedCount   int         `json:"unprocessed_count"`
 	PendingPhotoIDs    []string    `json:"pending_photo_ids"`
 	ProcessingPhotoIDs []string    `json:"processing_photo_ids"`
 	FailedPhotoIDs     []string    `json:"failed_photo_ids"`
+	ReclusterStatus    string      `json:"recluster_status"`
 }
 
 func (s *PhotoStore) CreatePhoto(ctx context.Context, photo Photo) (*Photo, bool, error) {
@@ -305,6 +307,7 @@ func (s *PhotoStore) FaceGroupOverview(ctx context.Context, groupID string) (*Fa
 		) representative ON TRUE
 		WHERE fc.group_id = $1
 		GROUP BY fc.id, fc.created_at, representative.preview_url, representative.bbox
+		HAVING COUNT(DISTINCT fe.photo_id) > 1
 		ORDER BY fc.created_at, fc.id
 	`, groupID)
 	if err != nil {
@@ -330,10 +333,18 @@ func (s *PhotoStore) FaceGroupOverview(ctx context.Context, groupID string) (*Fa
 			COUNT(*) FILTER (WHERE p.status = $2 AND NOT EXISTS (
 				SELECT 1 FROM face_embeddings fe WHERE fe.photo_id = p.id
 			)),
-			COUNT(*) FILTER (WHERE p.status = $3)
+			COUNT(*) FILTER (WHERE p.status = $3),
+			COUNT(DISTINCT p.id) FILTER (WHERE EXISTS (
+				SELECT 1 FROM face_embeddings fe
+				JOIN face_clusters fc ON fc.id = fe.cluster_id
+				WHERE fe.photo_id = p.id
+					AND (SELECT COUNT(DISTINCT member.photo_id)
+						FROM face_embeddings member
+						WHERE member.cluster_id = fc.id) = 1
+			))
 		FROM photos p
 		WHERE p.group_id = $1
-	`, groupID, PhotoStatusProcessed, PhotoStatusUnprocessed).Scan(&overview.NoFaceCount, &overview.UnprocessedCount)
+	`, groupID, PhotoStatusProcessed, PhotoStatusUnprocessed).Scan(&overview.NoFaceCount, &overview.UnprocessedCount, &overview.UnsureCount)
 	if err != nil {
 		return nil, fmt.Errorf("count unclassified photos: %w", err)
 	}
@@ -399,6 +410,75 @@ func (s *PhotoStore) ListUnprocessedPhotos(ctx context.Context, groupID string) 
 	`, groupID, PhotoStatusUnprocessed)
 }
 
+func (s *PhotoStore) ListUnsurePhotos(ctx context.Context, groupID string) ([]Photo, error) {
+	return s.cachedListPhotos(ctx, "photos:unsure:"+groupID, `
+		SELECT DISTINCT p.id, p.group_id, p.thumb_url, p.preview_url, p.original_key, p.status, p.created_at
+		FROM photos p
+		JOIN face_embeddings fe ON fe.photo_id = p.id
+		JOIN face_clusters fc ON fc.id = fe.cluster_id
+		WHERE p.group_id = $1
+			AND fc.group_id = $1
+			AND NOT EXISTS (
+				SELECT 1 FROM face_embeddings singleton
+				WHERE singleton.cluster_id = fc.id
+				GROUP BY singleton.cluster_id
+				HAVING COUNT(DISTINCT singleton.photo_id) > 1
+			)
+		ORDER BY p.created_at DESC, p.id DESC
+	`, groupID)
+}
+
+func (s *PhotoStore) ListPendingPhotos(ctx context.Context) ([]Photo, error) {
+	return s.listPhotos(ctx, `
+		SELECT id, group_id, thumb_url, preview_url, original_key, status, created_at
+		FROM photos WHERE status = $1 ORDER BY created_at, id
+	`, PhotoStatusPending)
+}
+
+func (s *PhotoStore) RecoverInterruptedPhotos(ctx context.Context) ([]Photo, error) {
+	if _, err := s.Pool.Exec(ctx, `UPDATE photos SET status = $1 WHERE status = $2`, PhotoStatusPending, PhotoStatusProcessing); err != nil {
+		return nil, fmt.Errorf("reset interrupted photo processing: %w", err)
+	}
+	s.Cache.Clear()
+	return s.ListPendingPhotos(ctx)
+}
+
+func (s *PhotoStore) ListGroupsNeedingRecluster(ctx context.Context) ([]string, error) {
+	rows, err := s.Pool.Query(ctx, `
+		SELECT group_id::text FROM face_embeddings WHERE cluster_id IS NULL
+		UNION
+		SELECT group_id::text FROM photos WHERE status IN ($1, $2)
+		ORDER BY 1
+	`, PhotoStatusPending, PhotoStatusProcessing)
+	if err != nil {
+		return nil, fmt.Errorf("list groups with unclustered faces: %w", err)
+	}
+	defer rows.Close()
+	groupIDs := make([]string, 0)
+	for rows.Next() {
+		var groupID string
+		if err := rows.Scan(&groupID); err != nil {
+			return nil, fmt.Errorf("scan group needing recluster: %w", err)
+		}
+		groupIDs = append(groupIDs, groupID)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate groups needing recluster: %w", err)
+	}
+	return groupIDs, nil
+}
+
+func (s *PhotoStore) GroupHasActivePhotos(ctx context.Context, groupID string) (bool, error) {
+	var active bool
+	err := s.Pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM photos
+			WHERE group_id = $1 AND status IN ($2, $3)
+		)
+	`, groupID, PhotoStatusPending, PhotoStatusProcessing).Scan(&active)
+	return active, err
+}
+
 func (s *PhotoStore) listPhotos(ctx context.Context, query string, args ...any) ([]Photo, error) {
 	rows, err := s.Pool.Query(ctx, query, args...)
 	if err != nil {
@@ -420,7 +500,7 @@ func (s *PhotoStore) listPhotos(ctx context.Context, query string, args ...any) 
 	return photos, nil
 }
 
-func (s *PhotoStore) ReplaceFaceEmbeddings(ctx context.Context, photoID, groupID string, faces []FaceEmbedding, threshold float64) error {
+func (s *PhotoStore) ReplaceFaceEmbeddings(ctx context.Context, photoID, groupID string, faces []FaceEmbedding, _ float64) error {
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin face embedding transaction: %w", err)
@@ -431,59 +511,18 @@ func (s *PhotoStore) ReplaceFaceEmbeddings(ctx context.Context, photoID, groupID
 	if err := tx.QueryRow(ctx, `SELECT TRUE FROM photos WHERE id = $1 AND group_id = $2 FOR UPDATE`, photoID, groupID).Scan(&photoExists); err != nil {
 		return fmt.Errorf("lock photo for face embeddings: %w", err)
 	}
-	// Serialize cluster assignment within a group so concurrent uploads see each
-	// other's embeddings and do not create duplicate clusters for the same face.
-	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, groupID); err != nil {
-		return fmt.Errorf("lock face cluster assignment: %w", err)
-	}
 	if _, err := tx.Exec(ctx, `DELETE FROM face_embeddings WHERE photo_id = $1`, photoID); err != nil {
 		return fmt.Errorf("replace face embeddings: delete existing rows: %w", err)
 	}
-	if _, err := tx.Exec(ctx, `
-		DELETE FROM face_clusters fc
-		WHERE fc.group_id = $1
-			AND NOT EXISTS (SELECT 1 FROM face_embeddings fe WHERE fe.cluster_id = fc.id)
-	`, groupID); err != nil {
-		return fmt.Errorf("remove empty face clusters: %w", err)
-	}
-	for faceIndex, face := range faces {
+	for _, face := range faces {
 		if len(face.BBox) != 4 || len(face.Embedding) != 512 {
 			return fmt.Errorf("invalid face embedding shape: bbox=%d embedding=%d", len(face.BBox), len(face.Embedding))
 		}
 		vector := pgvector.NewVector(face.Embedding)
-		var clusterID string
-		var similarity float64
-		err := tx.QueryRow(ctx, `
-			SELECT candidate.cluster_id, 1 - (candidate.embedding <=> $1) AS similarity
-			FROM face_embeddings candidate
-			WHERE candidate.group_id = $2
-				AND candidate.cluster_id IS NOT NULL
-				AND NOT EXISTS (
-					SELECT 1
-					FROM face_embeddings same_photo
-					WHERE same_photo.cluster_id = candidate.cluster_id
-						AND same_photo.photo_id = $3
-				)
-			ORDER BY similarity DESC
-			LIMIT 1
-		`, vector, groupID, photoID).Scan(&clusterID, &similarity)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return fmt.Errorf("find matching face cluster: %w", err)
-		}
-		if errors.Is(err, pgx.ErrNoRows) || similarity < threshold {
-			if errors.Is(err, pgx.ErrNoRows) {
-				log.Printf("[FaceMatcher] new cluster: group_id=%s photo_id=%s face_index=%d nearest_similarity=none threshold=%.3f", groupID, photoID, faceIndex, threshold)
-			} else {
-				log.Printf("[FaceMatcher] new cluster: group_id=%s photo_id=%s face_index=%d nearest_similarity=%.4f threshold=%.3f", groupID, photoID, faceIndex, similarity, threshold)
-			}
-			if err := tx.QueryRow(ctx, `INSERT INTO face_clusters (group_id) VALUES ($1) RETURNING id`, groupID).Scan(&clusterID); err != nil {
-				return fmt.Errorf("create face cluster: %w", err)
-			}
-		}
 		_, err = tx.Exec(ctx, `
 			INSERT INTO face_embeddings (photo_id, group_id, bbox, embedding, cluster_id)
-			VALUES ($1, $2, $3, $4, $5)
-		`, photoID, groupID, face.BBox, vector, clusterID)
+			VALUES ($1, $2, $3, $4, NULL)
+		`, photoID, groupID, face.BBox, vector)
 		if err != nil {
 			return fmt.Errorf("insert face embedding: %w", err)
 		}
@@ -496,6 +535,133 @@ func (s *PhotoStore) ReplaceFaceEmbeddings(ctx context.Context, photoID, groupID
 	}
 	s.Cache.Clear()
 	return nil
+}
+
+type storedFace struct {
+	id        string
+	photoID   string
+	bbox      []int32
+	embedding []float32
+}
+
+type rebuiltCluster struct {
+	faceIndexes []int
+	photoIDs    map[string]struct{}
+}
+
+// ReclusterGroup makes clustering deterministic for the full set of stored
+// embeddings and publishes the replacement clusters atomically.
+func (s *PhotoStore) ReclusterGroup(ctx context.Context, groupID string, threshold float64) error {
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin recluster transaction: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, groupID); err != nil {
+		return fmt.Errorf("lock group for reclustering: %w", err)
+	}
+	var active bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM photos WHERE group_id = $1 AND status IN ($2, $3))`, groupID, PhotoStatusPending, PhotoStatusProcessing).Scan(&active); err != nil {
+		return fmt.Errorf("check group processing state: %w", err)
+	}
+	if active {
+		return errors.New("photos are still processing")
+	}
+	rows, err := tx.Query(ctx, `
+		SELECT id::text, photo_id::text, bbox, embedding
+		FROM face_embeddings WHERE group_id = $1
+		ORDER BY photo_id, bbox[1], bbox[2], bbox[3], bbox[4], id
+	`, groupID)
+	if err != nil {
+		return fmt.Errorf("load face embeddings: %w", err)
+	}
+	faces := make([]storedFace, 0)
+	for rows.Next() {
+		var face storedFace
+		var vector pgvector.Vector
+		if err := rows.Scan(&face.id, &face.photoID, &face.bbox, &vector); err != nil {
+			rows.Close()
+			return fmt.Errorf("scan face embedding: %w", err)
+		}
+		face.embedding = vector.Slice()
+		faces = append(faces, face)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return fmt.Errorf("iterate face embeddings: %w", err)
+	}
+	rows.Close()
+
+	clusters := deterministicFaceClusters(faces, threshold)
+	if _, err := tx.Exec(ctx, `UPDATE face_embeddings SET cluster_id = NULL WHERE group_id = $1`, groupID); err != nil {
+		return fmt.Errorf("detach old face clusters: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM face_clusters WHERE group_id = $1`, groupID); err != nil {
+		return fmt.Errorf("remove old face clusters: %w", err)
+	}
+	for _, cluster := range clusters {
+		var clusterID string
+		if err := tx.QueryRow(ctx, `INSERT INTO face_clusters (group_id) VALUES ($1) RETURNING id`, groupID).Scan(&clusterID); err != nil {
+			return fmt.Errorf("create rebuilt face cluster: %w", err)
+		}
+		for _, faceIndex := range cluster.faceIndexes {
+			if _, err := tx.Exec(ctx, `UPDATE face_embeddings SET cluster_id = $2 WHERE id = $1`, faces[faceIndex].id, clusterID); err != nil {
+				return fmt.Errorf("assign face to rebuilt cluster: %w", err)
+			}
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit recluster: %w", err)
+	}
+	s.Cache.Clear()
+	return nil
+}
+
+func deterministicFaceClusters(faces []storedFace, threshold float64) []rebuiltCluster {
+	clusters := make([]rebuiltCluster, 0, len(faces))
+	for faceIndex, face := range faces {
+		bestCluster := -1
+		bestScore := -1.0
+		for clusterIndex, cluster := range clusters {
+			if _, alreadyInPhoto := cluster.photoIDs[face.photoID]; alreadyInPhoto {
+				continue
+			}
+			minimumSimilarity := 1.0
+			for _, memberIndex := range cluster.faceIndexes {
+				similarity := cosineSimilarity(face.embedding, faces[memberIndex].embedding)
+				if similarity < minimumSimilarity {
+					minimumSimilarity = similarity
+				}
+			}
+			if minimumSimilarity >= threshold && minimumSimilarity > bestScore {
+				bestCluster = clusterIndex
+				bestScore = minimumSimilarity
+			}
+		}
+		if bestCluster < 0 {
+			clusters = append(clusters, rebuiltCluster{faceIndexes: []int{faceIndex}, photoIDs: map[string]struct{}{face.photoID: {}}})
+			continue
+		}
+		clusters[bestCluster].faceIndexes = append(clusters[bestCluster].faceIndexes, faceIndex)
+		clusters[bestCluster].photoIDs[face.photoID] = struct{}{}
+	}
+	return clusters
+}
+
+func cosineSimilarity(left, right []float32) float64 {
+	if len(left) != len(right) || len(left) == 0 {
+		return -1
+	}
+	var dot, leftNorm, rightNorm float64
+	for index := range left {
+		dot += float64(left[index] * right[index])
+		leftNorm += float64(left[index] * left[index])
+		rightNorm += float64(right[index] * right[index])
+	}
+	if leftNorm == 0 || rightNorm == 0 || math.IsNaN(dot) {
+		return -1
+	}
+	return dot / math.Sqrt(leftNorm*rightNorm)
 }
 
 type rowScanner interface{ Scan(dest ...any) error }

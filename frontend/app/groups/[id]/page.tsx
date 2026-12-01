@@ -31,10 +31,12 @@ type Overview = {
   face_groups: FaceGroup[];
   photo_count: number;
   no_face_count: number;
+  unsure_count: number;
   unprocessed_count: number;
   pending_photo_ids: string[];
   processing_photo_ids: string[];
   failed_photo_ids: string[];
+  recluster_status: "idle" | "queued" | "running" | "complete" | "failed";
 };
 type UploadItem = {
   id: string;
@@ -130,10 +132,12 @@ const emptyOverview: Overview = {
   face_groups: [],
   photo_count: 0,
   no_face_count: 0,
+  unsure_count: 0,
   unprocessed_count: 0,
   pending_photo_ids: [],
   processing_photo_ids: [],
   failed_photo_ids: [],
+  recluster_status: "idle",
 };
 
 export default function GroupGalleryPage() {
@@ -152,6 +156,7 @@ export default function GroupGalleryPage() {
   const [userId, setUserId] = useState("");
   const [uploadQueueLoaded, setUploadQueueLoaded] = useState(false);
   const [uploadQueueMessage, setUploadQueueMessage] = useState("");
+  const [reclusterError, setReclusterError] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [members, setMembers] = useState<GroupMember[]>([]);
@@ -166,6 +171,7 @@ export default function GroupGalleryPage() {
   const uploadJobs = useRef<UploadItem[]>([]);
   const activeUploadJobs = useRef(0);
   const queuedOrRunningUploadIDs = useRef(new Set<string>());
+  const reclusterRequested = useRef(new Set<string>());
 
   useEffect(() => {
     if (!faceGroupSelectionMode) return;
@@ -273,6 +279,21 @@ export default function GroupGalleryPage() {
     },
     [groupId, router],
   );
+
+  const requestRecluster = useCallback(async () => {
+    if (!supabase) throw new Error("Supabase is not configured.");
+    const { data, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    const token = data.session?.access_token;
+    if (!token) throw new Error("Sign in before rebuilding face groups.");
+    const response = await fetch(`${api}/api/groups/${encodeURIComponent(groupId)}/recluster`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!response.ok) throw new Error((await response.text()) || "Could not rebuild face groups.");
+    setReclusterError("");
+    await loadOverview();
+  }, [groupId, loadOverview]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -400,14 +421,33 @@ export default function GroupGalleryPage() {
   }, [groupId, uploads]);
 
   useEffect(() => {
-    if (activePhotoIDs.size === 0) return;
+    if (activePhotoIDs.size === 0 && !["queued", "running"].includes(overview.recluster_status))
+      return;
     const interval = window.setInterval(() => {
       void loadOverview().catch((pollError: unknown) => {
         console.error("Could not refresh photo processing status", pollError);
       });
     }, 3000);
     return () => window.clearInterval(interval);
-  }, [activePhotoIDs, loadOverview]);
+  }, [activePhotoIDs, loadOverview, overview.recluster_status]);
+
+  useEffect(() => {
+    if (!uploadQueueLoaded || uploading) return;
+    const photoIDs = uploads
+      .filter((upload) => ["processing", "done"].includes(upload.state) && upload.photoId)
+      .map((upload) => upload.photoId as string)
+      .sort();
+    if (photoIDs.length === 0) return;
+    const signature = photoIDs.join(":");
+    if (reclusterRequested.current.has(signature)) return;
+    reclusterRequested.current.add(signature);
+    void requestRecluster().catch((failure: unknown) => {
+      reclusterRequested.current.delete(signature);
+      setReclusterError(
+        failure instanceof Error ? failure.message : "Could not rebuild face groups.",
+      );
+    });
+  }, [uploadQueueLoaded, uploading, uploads, requestRecluster]);
 
   async function processUpload(upload: UploadItem) {
     if (!upload.file || !upload.userId) {
@@ -1154,6 +1194,37 @@ export default function GroupGalleryPage() {
                 document.body,
               )}
 
+            {overview.photo_count > 0 && (
+              <motion.div
+                className="collection-grid ios-collection-grid all-photos-option"
+                initial="hidden"
+                animate="show"
+              >
+                <motion.div
+                  className="ios-collection-motion-wrap"
+                  variants={{ hidden: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0 } }}
+                >
+                  <Link
+                    className="collection-card"
+                    href={`/groups/${encodeURIComponent(groupId)}/gallery/all`}
+                    aria-label={`View all ${overview.photo_count} photos`}
+                  >
+                    <div className="collection-cover no-face-cover">
+                      <span aria-hidden="true">▧</span>
+                      <span className="collection-badge">{overview.photo_count}</span>
+                    </div>
+                    <div className="collection-card-copy">
+                      <h2>View all photos</h2>
+                      <p>Available as soon as uploads finish</p>
+                    </div>
+                  </Link>
+                </motion.div>
+              </motion.div>
+            )}
+            <h2 className="collection-section-heading" aria-live="polite">
+              {overview.face_groups.length} {overview.face_groups.length === 1 ? "face" : "faces"}{" "}
+              found
+            </h2>
             <motion.div
               className="collection-grid ios-collection-grid"
               id="face-group-collection"
@@ -1371,9 +1442,47 @@ export default function GroupGalleryPage() {
                 </motion.div>
               )}
             </motion.div>
+            {overview.unsure_count > 0 && (
+              <section aria-labelledby="unsure-section-title">
+                <h2 id="unsure-section-title" className="collection-section-heading">
+                  Faces we might have missed
+                </h2>
+                <motion.div
+                  className="collection-grid ios-collection-grid"
+                  aria-label="Faces we might have missed"
+                  role="group"
+                  initial="hidden"
+                  animate="show"
+                >
+                  <motion.div
+                    className="ios-collection-motion-wrap"
+                    variants={{ hidden: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0 } }}
+                    transition={{
+                      duration: shouldReduceMotion ? 0 : 0.25,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                  >
+                    <Link
+                      className="collection-card"
+                      href={`/groups/${encodeURIComponent(groupId)}/gallery/unsure`}
+                    >
+                      <div className="collection-cover unprocessed-cover">
+                        <span aria-hidden="true">?</span>
+                        <span className="collection-badge">{overview.unsure_count}</span>
+                      </div>
+                      <div className="collection-card-copy">
+                        <h2>Unsure</h2>
+                        <p>Faces found in only one photo</p>
+                      </div>
+                    </Link>
+                  </motion.div>
+                </motion.div>
+              </section>
+            )}
             {overview.face_groups.length === 0 &&
               overview.no_face_count === 0 &&
               overview.unprocessed_count === 0 &&
+              overview.unsure_count === 0 &&
               processingCount === 0 && (
                 <div className="gallery-empty">
                   <span className="empty-mark" aria-hidden="true">
@@ -1383,9 +1492,31 @@ export default function GroupGalleryPage() {
                   <p>Add photos to find people and group the moments they share.</p>
                 </div>
               )}
-            {processingCount > 0 && (
-              <p className="state processing-state" role="status">
-                Photos are processing in the background. Collections update automatically.
+            {(processingCount > 0 || ["queued", "running"].includes(overview.recluster_status)) && (
+              <p className="state processing-state" role="status" aria-busy="true">
+                <LoadingLabel>
+                  {processingCount > 0 ? "Finding faces…" : "Rebuilding face groups…"}
+                </LoadingLabel>
+                <span> All photos are available above while processing continues.</span>
+              </p>
+            )}
+            {(reclusterError || overview.recluster_status === "failed") && (
+              <p className="processing-error" role="alert">
+                {reclusterError || "Face groups could not be rebuilt."}{" "}
+                <button
+                  type="button"
+                  onClick={() =>
+                    void requestRecluster().catch((failure: unknown) => {
+                      setReclusterError(
+                        failure instanceof Error
+                          ? failure.message
+                          : "Could not rebuild face groups.",
+                      );
+                    })
+                  }
+                >
+                  Try again
+                </button>
               </p>
             )}
           </>

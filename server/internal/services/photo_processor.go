@@ -13,6 +13,8 @@ import (
 type FaceEmbeddingWriter interface {
 	SetPhotoStatus(context.Context, string, string) error
 	ReplaceFaceEmbeddings(context.Context, string, string, []store.FaceEmbedding, float64) error
+	GroupHasActivePhotos(context.Context, string) (bool, error)
+	ReclusterGroup(context.Context, string, float64) error
 }
 
 type PhotoProcessor struct {
@@ -40,6 +42,27 @@ func (p *PhotoProcessor) Process(ctx context.Context, job ImageJob) error {
 		return err
 	}
 	return nil
+}
+
+func (p *PhotoProcessor) Recluster(ctx context.Context, groupID string) error {
+	for {
+		active, err := p.Photos.GroupHasActivePhotos(ctx, groupID)
+		if err != nil {
+			return fmt.Errorf("check photo processing before recluster: %w", err)
+		}
+		if !active {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Second):
+		}
+	}
+	if math.IsNaN(p.Threshold) || math.IsInf(p.Threshold, 0) || p.Threshold <= 0 || p.Threshold > 1 {
+		return fmt.Errorf("face match threshold must be greater than 0 and at most 1")
+	}
+	return p.Photos.ReclusterGroup(ctx, groupID, p.Threshold)
 }
 
 func (p *PhotoProcessor) process(ctx context.Context, job ImageJob) error {

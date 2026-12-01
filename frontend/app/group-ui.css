@@ -675,6 +675,18 @@
   gap: 16px;
 }
 
+.ios-group-page .all-photos-option {
+  margin-top: 28px;
+}
+
+.ios-group-page .collection-section-heading {
+  margin: 30px 0 14px;
+  color: #282d31;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
 .ios-group-page .ios-collection-motion-wrap {
   min-width: 0;
 }

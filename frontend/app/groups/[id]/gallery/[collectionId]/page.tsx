@@ -49,11 +49,15 @@ export default function CollectionGalleryPage() {
         return;
       }
       const suffix =
-        collectionId === "no-faces"
-          ? "no-face-photos"
-          : collectionId === "unprocessed"
-            ? "unprocessed-photos"
-            : `face-groups/${encodeURIComponent(collectionId)}/photos`;
+        collectionId === "all"
+          ? "photos"
+          : collectionId === "no-faces"
+            ? "no-face-photos"
+            : collectionId === "unprocessed"
+              ? "unprocessed-photos"
+              : collectionId === "unsure"
+                ? "unsure-photos"
+                : `face-groups/${encodeURIComponent(collectionId)}/photos`;
       const [response, groupsResponse] = await Promise.all([
         fetch(`${api}/api/groups/${encodeURIComponent(groupId)}/${suffix}`, {
           headers: { Authorization: `Bearer ${token}` },
@@ -71,8 +75,10 @@ export default function CollectionGalleryPage() {
       setIsOwner(currentGroup.is_owner);
       const results = (await response.json()) as Photo[];
       setPhotos(results);
-      if (collectionId === "no-faces") setTitle("No faces");
+      if (collectionId === "all") setTitle("All photos");
+      else if (collectionId === "no-faces") setTitle("No faces");
       else if (collectionId === "unprocessed") setTitle("Unprocessed");
+      else if (collectionId === "unsure") setTitle("Unsure");
       else setTitle("Photos with this face");
     },
     [collectionId, groupId, router],

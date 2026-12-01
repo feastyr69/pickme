@@ -209,7 +209,20 @@ func (h *UploadHandler) ListFaceGroups(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to fetch face groups", http.StatusInternalServerError)
 		return
 	}
+	overview.ReclusterStatus = h.WorkerPool.ReclusterStatus(groupID)
 	writeJSON(w, http.StatusOK, overview)
+}
+
+func (h *UploadHandler) ReclusterFaceGroups(w http.ResponseWriter, r *http.Request) {
+	groupID, ok := h.accessibleGroup(w, r)
+	if !ok {
+		return
+	}
+	if !h.WorkerPool.EnqueueRecluster(groupID) {
+		http.Error(w, "Recluster queue is busy. Try again shortly.", http.StatusServiceUnavailable)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, map[string]string{"status": h.WorkerPool.ReclusterStatus(groupID)})
 }
 
 func (h *UploadHandler) ListFaceClusterPhotos(w http.ResponseWriter, r *http.Request) {
@@ -251,6 +264,19 @@ func (h *UploadHandler) ListUnprocessedPhotos(w http.ResponseWriter, r *http.Req
 	photos, err := h.Photos.ListUnprocessedPhotos(r.Context(), groupID)
 	if err != nil {
 		http.Error(w, "Failed to fetch unprocessed photos", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, http.StatusOK, photoResponses(photos))
+}
+
+func (h *UploadHandler) ListUnsurePhotos(w http.ResponseWriter, r *http.Request) {
+	groupID, ok := h.accessibleGroup(w, r)
+	if !ok {
+		return
+	}
+	photos, err := h.Photos.ListUnsurePhotos(r.Context(), groupID)
+	if err != nil {
+		http.Error(w, "Failed to fetch unsure photos", http.StatusInternalServerError)
 		return
 	}
 	writeJSON(w, http.StatusOK, photoResponses(photos))
