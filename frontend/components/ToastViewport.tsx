@@ -43,7 +43,7 @@ export default function ToastViewport() {
 
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[100] flex flex-col items-center px-4 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:items-end sm:px-0"
+      className="pointer-events-none fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-3 z-[100] flex w-[min(18rem,calc(100vw-1.5rem))] flex-col items-end sm:bottom-6 sm:right-6 sm:w-80"
       aria-label="Notifications"
     >
       <AnimatePresence initial={false}>
@@ -51,7 +51,7 @@ export default function ToastViewport() {
           <motion.div
             key={item.id}
             layout
-            className="relative mx-auto w-full sm:mx-0 sm:w-auto"
+            className="relative w-full"
             style={{ zIndex: index + 1, marginTop: index === 0 ? 0 : -24 }}
             initial={reduceMotion ? false : { opacity: 0, y: 24, scale: 0.9, rotateX: -8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -74,7 +74,7 @@ export default function ToastViewport() {
               contentClassName="relative z-[1] flex w-full items-center gap-2.5"
               role={item.kind === "error" ? "alert" : "status"}
               aria-live={item.kind === "error" ? "assertive" : "polite"}
-              className="pointer-events-auto w-full max-w-[min(20rem,calc(100vw-2rem))] rounded-xl px-3.5 py-2.5 text-[13px] leading-5 text-neutral-900 shadow-[0_8px_28px_rgb(0_0_0/0.14),inset_0_1px_0_rgb(255_255_255/0.58)]"
+              className="pointer-events-auto w-full rounded-xl px-3 py-2 text-[13px] leading-5 text-neutral-900 shadow-[0_8px_28px_rgb(0_0_0/0.14),inset_0_1px_0_rgb(255_255_255/0.58)]"
             >
               <span
                 className={`size-1.5 shrink-0 rounded-full ${item.kind === "error" ? "bg-red-500" : item.kind === "success" ? "bg-emerald-500" : "bg-neutral-500 dark:bg-neutral-300"}`}
@@ -84,7 +84,7 @@ export default function ToastViewport() {
               {item.kind !== "info" && (
                 <button
                   type="button"
-                  className="-mr-1 grid size-9 shrink-0 place-items-center rounded-full text-base leading-none text-neutral-500 hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-2 dark:hover:bg-black/5"
+                  className="grid size-8 shrink-0 place-items-center text-base leading-none text-neutral-500 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2"
                   aria-label="Dismiss notification"
                   onClick={() => setItems((current) => current.filter((toast) => toast.id !== item.id))}
                 >×</button>
@@ -98,10 +98,10 @@ export default function ToastViewport() {
 }
 
 function uploadMessage(summary: NonNullable<UploadToast>) {
-  const parts = [
-    summary.uploading ? `${summary.uploading} uploading` : "",
-    summary.processing ? `${summary.processing} processing` : "",
-    summary.queued ? `${summary.queued} queued` : "",
-  ].filter(Boolean);
-  return `Photos · ${parts.join(" · ")}`;
+  const adding = summary.uploading > 0 || summary.queued > 0;
+  const organizing = summary.processing > 0;
+  if (adding && organizing) return "Adding and organizing photos…";
+  if (summary.uploading > 0) return "Adding photos…";
+  if (summary.queued > 0) return "Photos waiting to be added…";
+  return "Finding people in photos…";
 }

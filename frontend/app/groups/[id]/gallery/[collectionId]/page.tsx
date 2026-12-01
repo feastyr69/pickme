@@ -7,7 +7,6 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import GroupHeader from "../../../../../components/GroupHeader";
 import { LoadingLabel, Skeleton } from "../../../../../components/Loading";
 import { supabase } from "../../../../../lib/supabase";
-import { showToast } from "../../../../../lib/toast";
 
 type Photo = {
   id: string;
@@ -30,6 +29,8 @@ export default function CollectionGalleryPage() {
   const [activePhoto, setActivePhoto] = useState<Photo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [downloadError, setDownloadError] = useState("");
+  const [deleteError, setDeleteError] = useState("");
   const [downloading, setDownloading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [isOwner, setIsOwner] = useState(false);
@@ -129,6 +130,7 @@ export default function CollectionGalleryPage() {
 
   async function downloadOriginal(photo: Photo) {
     setDownloading(true);
+    setDownloadError("");
     try {
       const { data, error: sessionError } = await supabase!.auth.getSession();
       if (sessionError) throw sessionError;
@@ -142,7 +144,9 @@ export default function CollectionGalleryPage() {
       const { download_url: downloadURL } = (await response.json()) as { download_url: string };
       window.location.assign(downloadURL);
     } catch (downloadFailure) {
-      showToast(downloadFailure instanceof Error ? downloadFailure.message : "Could not download this photo.", "error");
+      setDownloadError(
+        downloadFailure instanceof Error ? downloadFailure.message : "Could not download this photo.",
+      );
     } finally {
       setDownloading(false);
     }
@@ -152,6 +156,7 @@ export default function CollectionGalleryPage() {
     if (!window.confirm("Delete this photo permanently? This cannot be undone.")) return;
 
     setDeleting(true);
+    setDeleteError("");
     try {
       const { data, error: sessionError } = await supabase!.auth.getSession();
       if (sessionError) throw sessionError;
@@ -166,7 +171,7 @@ export default function CollectionGalleryPage() {
       setPhotos((current) => current.filter((item) => item.id !== photo.id));
       setActivePhoto(null);
     } catch (failure) {
-      showToast(failure instanceof Error ? failure.message : "Could not delete this photo.", "error");
+      setDeleteError(failure instanceof Error ? failure.message : "Could not delete this photo.");
     } finally {
       setDeleting(false);
     }
@@ -457,6 +462,8 @@ export default function CollectionGalleryPage() {
                   </button>
                 </div>
               </div>
+              {downloadError && <p className="ios-lightbox-error mt-3 rounded-xl border border-[#ffb7ad]/20 bg-[#8f302a] px-4 py-2.5 text-sm text-white" role="alert">{downloadError}</p>}
+              {deleteError && <p className="ios-lightbox-error mt-3 rounded-xl border border-[#ffb7ad]/20 bg-[#8f302a] px-4 py-2.5 text-sm text-white" role="alert">{deleteError}</p>}
               <img
                 className="ios-lightbox-image mx-auto block max-h-[calc(100dvh-100px)] max-w-full rounded-[14px] object-contain sm:max-h-[calc(100dvh-112px)] sm:rounded-[18px]"
                 src={activePhoto.preview_url}

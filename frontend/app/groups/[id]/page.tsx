@@ -156,7 +156,6 @@ export default function GroupGalleryPage() {
   const [uploading, setUploading] = useState(false);
   const [userId, setUserId] = useState("");
   const [uploadQueueLoaded, setUploadQueueLoaded] = useState(false);
-  const [uploadQueueMessage, setUploadQueueMessage] = useState("");
   const [reclusterError, setReclusterError] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -175,33 +174,68 @@ export default function GroupGalleryPage() {
   const reclusterRequested = useRef(new Set<string>());
   const notifiedUploadErrors = useRef(new Set<string>());
   const previousUploadStates = useRef(new Map<string, UploadItem["state"]>());
+  const previousActiveUploadCount = useRef(0);
+  const uploadBatchNotice = useRef({ error: false, completion: false });
+  const reclusterFailureNotified = useRef(false);
 
   useEffect(() => {
     const active = uploads.filter((upload) => ["queued", "uploading", "processing"].includes(upload.state));
-    if (!active.length) {
+    if (previousActiveUploadCount.current === 0 && active.length > 0) {
+      uploadBatchNotice.current = { error: false, completion: false };
+    }
+    const faceProcessingCount = new Set([
+      ...overview.pending_photo_ids,
+      ...overview.processing_photo_ids,
+    ]).size;
+    const queueProcessingCount = active.filter((upload) => upload.state === "processing").length;
+    const reclustering = ["queued", "running"].includes(overview.recluster_status);
+    const processing = Math.max(faceProcessingCount, queueProcessingCount, reclustering ? 1 : 0);
+    const queued = active.filter((upload) => upload.state === "queued").length;
+    const uploading = active.filter((upload) => upload.state === "uploading").length;
+    if (!queued && !uploading && !processing) {
       updateUploadSummary(null);
     } else {
       updateUploadSummary({
-        queued: active.filter((upload) => upload.state === "queued").length,
-        uploading: active.filter((upload) => upload.state === "uploading").length,
-        processing: active.filter((upload) => upload.state === "processing").length,
+        queued,
+        uploading,
+        processing,
       });
     }
 
+    let hasNewFailure = false;
+    let hasNewCompletion = false;
     for (const upload of uploads) {
       const previous = previousUploadStates.current.get(upload.id);
       if (upload.state === "error" && previous !== "error" && !notifiedUploadErrors.current.has(upload.id)) {
         notifiedUploadErrors.current.add(upload.id);
-        showToast(`${upload.name}: ${upload.message ?? "Could not upload this photo."}`, "error");
+        hasNewFailure = true;
       } else if (upload.state === "done" && previous === "processing") {
-        showToast(`${upload.name} is ready in a collection.`);
+        hasNewCompletion = true;
       }
       if (upload.state !== "error") notifiedUploadErrors.current.delete(upload.id);
       previousUploadStates.current.set(upload.id, upload.state);
     }
-  }, [uploads]);
+    if (hasNewFailure && !uploadBatchNotice.current.error) {
+      uploadBatchNotice.current.error = true;
+      showToast("Some photos need attention.", "error");
+    }
+    if (hasNewCompletion && active.length === 0 && !uploadBatchNotice.current.completion) {
+      uploadBatchNotice.current.completion = true;
+      if (!uploadBatchNotice.current.error) showToast("Photos are ready.");
+    }
+    previousActiveUploadCount.current = active.length;
+  }, [uploads, overview.pending_photo_ids, overview.processing_photo_ids, overview.recluster_status]);
 
   useEffect(() => () => updateUploadSummary(null), []);
+
+  useEffect(() => {
+    if (overview.recluster_status === "failed" && !reclusterFailureNotified.current) {
+      reclusterFailureNotified.current = true;
+      showToast("Photo grouping needs attention.", "error");
+    } else if (["idle", "queued", "running", "complete"].includes(overview.recluster_status)) {
+      reclusterFailureNotified.current = false;
+    }
+  }, [overview.recluster_status]);
 
   useEffect(() => {
     if (!faceGroupSelectionMode) return;
@@ -431,9 +465,7 @@ export default function GroupGalleryPage() {
       .catch((storageError: unknown) => {
         if (!cancelled) {
           console.error("Could not restore photo upload queue", storageError);
-          setUploadQueueMessage(
-            "Could not access saved uploads. New photos may not resume after a refresh.",
-          );
+          showToast("Some photos could not be restored.", "error");
           setUploadQueueLoaded(true);
         }
       });
@@ -476,6 +508,10 @@ export default function GroupGalleryPage() {
       setReclusterError(
         failure instanceof Error ? failure.message : "Could not rebuild face groups.",
       );
+      if (!reclusterFailureNotified.current) {
+        reclusterFailureNotified.current = true;
+        showToast("Photo grouping needs attention.", "error");
+      }
     });
   }, [uploadQueueLoaded, uploading, uploads, requestRecluster]);
 
@@ -703,7 +739,9 @@ export default function GroupGalleryPage() {
       }
       router.replace("/groups");
     } catch (deleteFailure) {
-      showToast(deleteFailure instanceof Error ? deleteFailure.message : "Could not delete this group.", "error");
+      setDeleteError(
+        deleteFailure instanceof Error ? deleteFailure.message : "Could not delete this group.",
+      );
     } finally {
       setDeleting(false);
     }
@@ -726,9 +764,11 @@ export default function GroupGalleryPage() {
       const invitation = (await response.json()) as { token: string };
       const link = new URL(`/invite/${encodeURIComponent(invitation.token)}`, location.origin).href;
       await navigator.clipboard.writeText(link);
-      showToast("Invite link copied.");
+      setMembershipError("Invite link copied.");
     } catch (inviteFailure) {
-      showToast(inviteFailure instanceof Error ? inviteFailure.message : "Could not copy the invite link.", "error");
+      setMembershipError(
+        inviteFailure instanceof Error ? inviteFailure.message : "Could not copy the invite link.",
+      );
     } finally {
       setInviteBusy(false);
     }
@@ -750,7 +790,9 @@ export default function GroupGalleryPage() {
       if (!response.ok) throw new Error((await response.text()) || "Could not remove member.");
       setMembers((current) => current.filter((item) => item.user_id !== member.user_id));
     } catch (removeFailure) {
-      showToast(removeFailure instanceof Error ? removeFailure.message : "Could not remove member.", "error");
+      setMembershipError(
+        removeFailure instanceof Error ? removeFailure.message : "Could not remove member.",
+      );
     } finally {
       setMemberBusy("");
     }
@@ -996,34 +1038,17 @@ export default function GroupGalleryPage() {
                 </div>
               )}
 
-              {uploadQueueMessage && (
-                <p className="processing-error" role="status">
-                  {uploadQueueMessage}
-                </p>
-              )}
-              {overview.failed_photo_ids.length > 0 && (
-                <p className="processing-error" role="status">
-                  {overview.failed_photo_ids.length}{" "}
-                  {overview.failed_photo_ids.length === 1 ? "photo needs" : "photos need"} to be
-                  uploaded again because processing failed.
-                </p>
-              )}
               {uploads.length > 0 && (
                 <motion.ul
                   className="upload-queue"
-                  aria-label="Photo upload and processing status"
-                  aria-live="polite"
-                  aria-busy={uploads.some((upload) =>
-                    ["queued", "uploading", "processing"].includes(upload.state),
-                  )}
+                  aria-label="Photos selected for upload"
                   layout={!shouldReduceMotion}
                 >
                   <AnimatePresence initial={false}>
                     {uploads.map((upload) => (
                       <motion.li
-                        className={`upload-queue-item upload-${upload.state}`}
+                        className="upload-queue-item"
                         key={upload.id}
-                        aria-busy={["queued", "uploading", "processing"].includes(upload.state)}
                         layout={!shouldReduceMotion}
                         initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
                         animate={{ opacity: 1, y: 0 }}
@@ -1034,18 +1059,13 @@ export default function GroupGalleryPage() {
                         }}
                       >
                         <span className="upload-queue-name">{upload.name}</span>
-                        <span className="upload-queue-status">
-                          {["queued", "uploading", "processing"].includes(upload.state) ? (
-                            <LoadingLabel>{upload.message ?? upload.state}</LoadingLabel>
-                          ) : (
-                            (upload.message ?? upload.state)
-                          )}
-                          {upload.state === "error" && upload.file && upload.userId && (
+                        {upload.state === "error" && upload.file && upload.userId && (
+                          <span className="upload-queue-status">
                             <button type="button" onClick={() => void retryUpload(upload)}>
                               Retry
                             </button>
-                          )}
-                        </span>
+                          </span>
+                        )}
                       </motion.li>
                     ))}
                   </AnimatePresence>
@@ -1516,18 +1536,10 @@ export default function GroupGalleryPage() {
                   <p>Add photos to find people and group the moments they share.</p>
                 </div>
               )}
-            {(processingCount > 0 || ["queued", "running"].includes(overview.recluster_status)) && (
-              <p className="state processing-state" role="status" aria-busy="true">
-                <LoadingLabel>
-                  {processingCount > 0 ? "Finding faces…" : "Rebuilding face groups…"}
-                </LoadingLabel>
-                <span> All photos are available above while processing continues.</span>
-              </p>
-            )}
             {(reclusterError || overview.recluster_status === "failed") && (
-              <p className="processing-error" role="alert">
-                {reclusterError || "Face groups could not be rebuilt."}{" "}
+              <div className="mt-4 flex justify-end">
                 <button
+                  className="text-sm font-semibold text-[#9d3027] underline underline-offset-2"
                   type="button"
                   onClick={() =>
                     void requestRecluster().catch((failure: unknown) => {
@@ -1536,12 +1548,16 @@ export default function GroupGalleryPage() {
                           ? failure.message
                           : "Could not rebuild face groups.",
                       );
+                      if (!reclusterFailureNotified.current) {
+                        reclusterFailureNotified.current = true;
+                        showToast("Photo grouping needs attention.", "error");
+                      }
                     })
                   }
                 >
                   Try again
                 </button>
-              </p>
+              </div>
             )}
           </>
         ) : null}

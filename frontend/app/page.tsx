@@ -3,17 +3,18 @@
 import { useState } from "react";
 import { LoadingLabel } from "../components/Loading";
 import { supabase } from "../lib/supabase";
-import { showToast } from "../lib/toast";
 
 export default function SignInPage() {
   const [signingIn, setSigningIn] = useState(false);
+  const [error, setError] = useState("");
   async function signIn() {
     if (signingIn) return;
     if (!supabase) {
-      showToast("Add your Supabase URL and anon key to web/.env.local.", "error");
+      setError("Add your Supabase URL and anon key to web/.env.local.");
       return;
     }
     setSigningIn(true);
+    setError("");
     try {
       const requestedReturnTo = new URLSearchParams(location.search).get("next");
       const returnTo =
@@ -29,7 +30,7 @@ export default function SignInPage() {
       });
       if (signInError) throw signInError;
     } catch (signInError) {
-      showToast(signInError instanceof Error ? signInError.message : "Could not start sign in.", "error");
+      setError(signInError instanceof Error ? signInError.message : "Could not start sign in.");
       setSigningIn(false);
     }
   }
@@ -61,6 +62,7 @@ export default function SignInPage() {
             </>
           )}
         </button>
+        {error && <p className="error" role="alert">{error}</p>}
         <p className="fine-print">Sign in to create a group or see the moments you’ve shared.</p>
       </section>
       <div className="photo-panel" aria-label="Colorful memory collage">

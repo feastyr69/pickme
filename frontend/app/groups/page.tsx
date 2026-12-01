@@ -8,7 +8,6 @@ import { animate } from "animejs";
 import GroupHeader from "../../components/GroupHeader";
 import { LoadingLabel, Skeleton } from "../../components/Loading";
 import { supabase } from "../../lib/supabase";
-import { showToast } from "../../lib/toast";
 
 type Group = { id: string; name: string; created_at: string; is_owner: boolean };
 const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
@@ -113,9 +112,8 @@ export default function GroupsPage() {
       const group = (await response.json()) as Group;
       setGroups((current) => [group, ...current]);
       setName("");
-      showToast("Group created.");
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Could not create group", "error");
+      setError(err instanceof Error ? err.message : "Could not create group");
     } finally {
       setCreating(false);
     }
