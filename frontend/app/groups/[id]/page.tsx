@@ -1483,12 +1483,14 @@ export default function GroupGalleryPage() {
                       setFaceSelectionMenuOpen(true);
                     }
                   }}>
-                    <AnimatePresence initial={false}>
-                      {!faceSelectionMenuOpen && <motion.span layoutId="face-selection-goo-shape" className="face-selection-goo-trigger" transition={shouldReduceMotion ? { duration: 0.12 } : { type: "spring", stiffness: 420, damping: 30 }} aria-hidden="true" />}
-                    </AnimatePresence>
                     <AnimatePresence mode="wait" initial={false}>
-                      <motion.svg key={faceSelectionMenuOpen ? "close" : "select"} viewBox="0 0 24 24" aria-hidden="true" initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.72, rotate: faceSelectionMenuOpen ? -35 : 35 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} exit={{ opacity: 0, scale: 0.72, rotate: faceSelectionMenuOpen ? 35 : -35 }} transition={{ duration: shouldReduceMotion ? 0.1 : 0.2, ease: [0.22, 1, 0.36, 1] }}>
-                        {faceSelectionMenuOpen ? <path d="m6 6 12 12M18 6 6 18" /> : <><path d="M5 7h14M5 12h14M5 17h14" /><circle cx="8" cy="7" r="1" fill="currentColor" /><circle cx="16" cy="12" r="1" fill="currentColor" /><circle cx="10" cy="17" r="1" fill="currentColor" /></>}
+                      <motion.svg className={faceSelectionMenuOpen ? undefined : "face-selection-mark"} key={faceSelectionMenuOpen ? "close" : "select"} viewBox="0 0 26 26" aria-hidden="true" initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.72, rotate: faceSelectionMenuOpen ? -35 : 35 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} exit={{ opacity: 0, scale: 0.72, rotate: faceSelectionMenuOpen ? 35 : -35 }} transition={{ duration: shouldReduceMotion ? 0.1 : 0.2, ease: [0.22, 1, 0.36, 1] }}>
+                        {faceSelectionMenuOpen ? <path d="m7 7 12 12M19 7 7 19" /> : <>
+                          <path className="face-selection-mark-back" d="M10.5 3.75h7.75A2.75 2.75 0 0 1 21 6.5v8.75" />
+                          <rect className="face-selection-mark-front" x="4.25" y="8.25" width="13.5" height="14.25" rx="3.25" />
+                          <circle className="face-selection-mark-detail" cx="11" cy="13" r="1.7" />
+                          <path className="face-selection-mark-detail" d="M8.1 18.2c.55-1.35 1.5-2.05 2.9-2.05s2.35.7 2.9 2.05" />
+                        </>}
                       </motion.svg>
                     </AnimatePresence>
                   </button>
@@ -1504,7 +1506,7 @@ export default function GroupGalleryPage() {
                         exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92, y: -4 }}
                         transition={shouldReduceMotion ? { duration: 0.12 } : { type: "spring", stiffness: 440, damping: 28, mass: 0.75 }}
                       >
-                        <motion.span layoutId="face-selection-goo-shape" className="face-selection-goo-panel" transition={shouldReduceMotion ? { duration: 0.12 } : { type: "spring", stiffness: 420, damping: 30 }} aria-hidden="true" />
+                        <span className="face-selection-goo-panel" aria-hidden="true" />
                         <button className="face-selection-menu-item" type="button" onClick={() => { setFaceGroupSelectionMode(true); setSelectedFaceGroupIDs(overview.face_groups.map((face) => face.id)); }}>
                           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 9.5 17 19 7" /></svg><span>Select all</span>
                         </button>
@@ -1561,13 +1563,26 @@ export default function GroupGalleryPage() {
                 const [width = 0, height = 0] = previewDimensions[face.id] ?? [];
                 const imageStyle = getFaceCoverStyle(face.bbox, width, height);
                 const selected = selectedFaceGroupSet.has(face.id);
+                const faceBlobClipPath = getFaceBlobClipPath(face.id);
                 const faceLabel = `${face.photo_count} ${face.photo_count === 1 ? "photo" : "photos"} with this face`;
                 const faceGroupHref = `/groups/${encodeURIComponent(groupId)}/gallery/${encodeURIComponent(face.id)}`;
                 const faceCardContent = (
-                  <div className="face-cover-shell">
+                  <div
+                    className="face-cover-shell"
+                    style={{ "--face-blob-clip": faceBlobClipPath } as CSSProperties}
+                  >
+                    <motion.span
+                      className="face-selection-outline"
+                      aria-hidden="true"
+                      initial={false}
+                      animate={selected ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.88 }}
+                      transition={shouldReduceMotion
+                        ? { duration: 0 }
+                        : { type: "spring", stiffness: 420, damping: 28, mass: 0.55 }}
+                    />
                     <div
                       className="collection-cover face-cover"
-                      style={{ clipPath: getFaceBlobClipPath(face.id) }}
+                      style={{ clipPath: faceBlobClipPath }}
                     >
                       <img
                         src={face.preview_url}
@@ -1586,24 +1601,6 @@ export default function GroupGalleryPage() {
                     <span className="face-photo-sticker" aria-hidden="true">
                       {face.photo_count} {face.photo_count === 1 ? "photo" : "photos"}
                     </span>
-                    {faceGroupSelectionMode && (
-                      <span
-                        className={`face-select-indicator${selected ? " is-selected" : ""}`}
-                        aria-hidden="true"
-                      >
-                        {selected && (
-                          <svg viewBox="0 0 20 20" fill="none">
-                            <path
-                              d="m4.5 10 3.7 3.7 7.3-7.4"
-                              stroke="currentColor"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth="2"
-                            />
-                          </svg>
-                        )}
-                      </span>
-                    )}
                   </div>
                 );
                 return (
@@ -1635,32 +1632,15 @@ export default function GroupGalleryPage() {
                           }
                     }
                     whileTap={
-                      shouldReduceMotion
+                      shouldReduceMotion || faceGroupSelectionMode
                         ? undefined
                         : {
-                            scale: faceGroupSelectionMode ? 0.98 : 0.965,
+                            scale: 0.965,
                             transition: { type: "spring", stiffness: 500, damping: 28 },
                           }
                     }
                   >
-                    <motion.div
-                      className="face-group-select-motion"
-                      animate={
-                        selected && !shouldReduceMotion ? { rotate: [-0.8, 0.8] } : { rotate: 0 }
-                      }
-                      transition={
-                        selected && !shouldReduceMotion
-                          ? {
-                              rotate: {
-                                duration: 0.18,
-                                ease: "easeInOut",
-                                repeat: Infinity,
-                                repeatType: "mirror",
-                              },
-                            }
-                          : { rotate: { duration: 0.16, ease: [0.22, 1, 0.36, 1] } }
-                      }
-                    >
+                    <div className="face-group-select-motion">
                       {faceGroupSelectionMode ? (
                         <button
                           className="face-collection-card face-select-card"
@@ -1680,7 +1660,7 @@ export default function GroupGalleryPage() {
                           {faceCardContent}
                         </Link>
                       )}
-                    </motion.div>
+                    </div>
                   </motion.div>
                 );
               })}

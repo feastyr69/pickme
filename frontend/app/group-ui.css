@@ -255,13 +255,12 @@
   padding: 0;
   place-items: center;
   border: 0;
-  border-radius: 50%;
+  border-radius: 10px;
   background: transparent;
-  color: var(--color-primary);
+  color: var(--color-selection-brand);
   cursor: pointer;
   transition:
-    background-color 160ms ease,
-    border-color 160ms ease,
+    color 160ms ease,
     transform 120ms ease;
 }
 
@@ -272,29 +271,44 @@
   overflow: hidden;
 }
 
-.ios-group-page .face-selection-goo-trigger,
 .ios-group-page .face-selection-goo-panel {
   position: absolute;
+  inset: 0;
   z-index: -1;
   display: block;
+  border: 0;
+  border-radius: 22px;
   background: var(--color-surface);
   box-shadow: var(--shadow-selection-menu);
   filter: url(#face-selection-goo);
 }
 
-.ios-group-page .face-selection-goo-trigger {
-  inset: 0;
-  border: 1px solid var(--color-primary-border);
-  border-radius: 50%;
+.ios-group-page .face-selection-toggle svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.ios-group-page .face-selection-goo-panel {
-  inset: 0;
-  border: 0;
-  border-radius: 22px;
+.ios-group-page .face-selection-toggle .face-selection-mark-back {
+  stroke: color-mix(in srgb, var(--color-selection-brand) 56%, transparent);
+  stroke-width: 1.6;
 }
 
-.ios-group-page .face-selection-toggle svg,
+.ios-group-page .face-selection-toggle .face-selection-mark-front {
+  fill: var(--color-selection-brand-soft);
+  stroke: var(--color-selection-brand);
+  stroke-width: 1.7;
+}
+
+.ios-group-page .face-selection-toggle .face-selection-mark-detail {
+  stroke: var(--color-amber);
+  stroke-width: 1.6;
+}
+
 .ios-group-page .face-selection-action svg {
   width: 19px;
   height: 19px;
@@ -306,14 +320,12 @@
 }
 
 .ios-group-page .face-selection-toggle:hover {
-  border-color: var(--color-primary-border);
-  background: var(--color-primary-soft);
+  color: color-mix(in srgb, var(--color-selection-brand) 78%, var(--color-amber));
+  transform: translateY(-1px);
 }
 
 .ios-group-page .face-selection-toggle.is-open {
-  border-color: var(--color-primary-border);
-  background: var(--color-primary-soft);
-  box-shadow: 0 4px 14px var(--color-primary-shadow);
+  color: var(--color-selection-brand);
 }
 
 .ios-group-page .face-selection-menu {
@@ -526,7 +538,6 @@
 }
 
 .ios-group-page .face-selection-toggle:active {
-  background: var(--color-primary-soft);
   transform: scale(0.97);
 }
 
@@ -617,8 +628,7 @@
   text-decoration: none;
 }
 
-.ios-group-page .face-select-card:focus-visible,
-.ios-group-page .face-collection-card:focus-visible {
+.ios-group-page .face-collection-card:focus-visible:not(.face-select-card) {
   outline: none;
 }
 
@@ -627,7 +637,19 @@
 }
 
 .ios-group-page .face-select-card[aria-pressed="true"] .face-cover {
-  filter: drop-shadow(0 0 4px var(--color-primary)) drop-shadow(0 9px 12px #1c1c1e24);
+  filter: drop-shadow(0 7px 12px var(--color-selection-brand-glow));
+}
+
+.ios-group-page .face-select-card:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 4px;
+}
+
+.ios-group-page .face-select-card[aria-pressed="true"]:focus-visible .face-cover {
+  filter:
+    drop-shadow(0 0 3px var(--color-surface))
+    drop-shadow(0 0 6px var(--color-primary))
+    drop-shadow(0 7px 12px var(--color-selection-brand-glow));
 }
 
 .ios-group-page .face-photo-sticker {
@@ -650,33 +672,40 @@
   white-space: nowrap;
 }
 
-.ios-group-page .face-select-indicator {
+.ios-group-page .face-selection-outline {
   position: absolute;
-  z-index: 3;
-  top: 9px;
-  right: 9px;
-  display: grid;
-  width: 26px;
-  height: 26px;
-  place-items: center;
-  border: 1.5px solid #ffffffed;
-  border-radius: 50%;
-  background: #ffffffdf;
-  color: transparent;
-  box-shadow: 0 2px 8px #1c1c1e24;
-  backdrop-filter: blur(10px);
+  inset: -8px;
+  z-index: 0;
+  display: block;
+  filter: drop-shadow(0 5px 10px var(--color-selection-brand-glow));
   pointer-events: none;
 }
 
-.ios-group-page .face-select-indicator.is-selected {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--color-surface);
+.ios-group-page .face-selection-outline::before,
+.ios-group-page .face-selection-outline::after {
+  position: absolute;
+  content: "";
+  clip-path: var(--face-blob-clip);
+  pointer-events: none;
 }
 
-.ios-group-page .face-select-indicator svg {
-  width: 16px;
-  height: 16px;
+.ios-group-page .face-selection-outline::before {
+  inset: 0;
+  background: var(--color-selection-brand);
+}
+
+.ios-group-page .face-selection-outline::after {
+  inset: 4px;
+  background: var(--color-canvas);
+}
+
+.ios-group-page .face-cover-shell .face-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: auto;
+  height: auto;
+  aspect-ratio: auto;
 }
 
 .ios-group-page .face-select-card .face-cover,
