@@ -1305,20 +1305,19 @@ export default function GroupGalleryPage() {
                         transition={shouldReduceMotion ? { duration: 0.12 } : { type: "spring", stiffness: 440, damping: 28, mass: 0.75 }}
                       >
                         <motion.span layoutId="face-selection-goo-shape" className="face-selection-goo-panel" transition={shouldReduceMotion ? { duration: 0.12 } : { type: "spring", stiffness: 420, damping: 30 }} aria-hidden="true" />
-                        <div className="face-selection-menu-count" role="status" aria-live="polite">{selectedFaceGroupIDs.length} selected</div>
                         <button className="face-selection-menu-item" type="button" onClick={() => { setFaceGroupSelectionMode(true); setSelectedFaceGroupIDs(overview.face_groups.map((face) => face.id)); }}>
                           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 9.5 17 19 7" /></svg><span>Select all</span>
                         </button>
                         <button className="face-selection-menu-item" type="button" disabled={selectedFaceGroupIDs.length === 0} onClick={() => { setFaceGroupSelectionMode(true); setSelectedFaceGroupIDs([]); }}>
                           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M8 7V5h8v2m-9 0 1 13h8l1-13" /></svg><span>Clear selection</span>
                         </button>
-                        <div className="face-selection-menu-divider" />
-                        <button className="face-selection-menu-item" type="button" disabled title="Coming soon">
+                        <button className="face-selection-menu-item face-selection-menu-group-start" type="button" disabled title="Coming soon">
                           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h4a5 5 0 0 1 5 5v5M17 17h-4a5 5 0 0 1-5-5V7" /></svg><span>Merge</span><span className="face-selection-menu-hint">Soon</span>
                         </button>
                         <button className="face-selection-menu-item is-destructive" type="button" disabled title="Coming soon">
                           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg><span>Delete</span><span className="face-selection-menu-hint">Soon</span>
                         </button>
+                        <div className="face-selection-menu-count" role="status" aria-live="polite">{selectedFaceGroupIDs.length} selected</div>
                       </motion.div>
                     )}
                   </AnimatePresence>

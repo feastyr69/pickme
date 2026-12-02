@@ -186,6 +186,7 @@
 }
 
 .ios-group-page .face-section-heading-row .collection-section-heading {
+  align-self: center;
   margin: 0;
   color: #202722;
   font-size: clamp(1.7rem, 3.2vw, 2.3rem);
@@ -273,6 +274,9 @@
   right: 0;
   z-index: 20;
   width: min(240px, calc(100vw - 36px));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   padding: 10px;
   background: transparent;
   transform-origin: bottom right;
@@ -292,7 +296,8 @@
 }
 
 .ios-group-page .face-selection-menu-count {
-  padding: 5px 10px 9px;
+  margin-top: 6px;
+  padding: 5px 10px 2px;
   color: #236b49;
   font-size: 12px;
   font-weight: 650;
@@ -352,10 +357,8 @@
   font-weight: 500;
 }
 
-.ios-group-page .face-selection-menu-divider {
-  height: 1px;
-  margin: 5px 8px;
-  background: #e9eeeb;
+.ios-group-page .face-selection-menu-group-start {
+  margin-top: 6px;
 }
 
 .ios-group-page .face-selection-menu-item:focus-visible {
@@ -1099,13 +1102,34 @@
   }
 
   .ios-group-page .photo-upload-card {
-    padding: 18px 20px;
+    padding: 14px;
   }
 
   .ios-group-page .photo-upload-heading {
     align-items: stretch;
     flex-direction: column;
-    gap: 18px;
+    gap: 12px;
+  }
+
+  .ios-group-page .photo-dropzone {
+    min-height: 142px;
+    gap: 7px;
+    padding: 14px 12px;
+  }
+
+  .ios-group-page .photo-dropzone-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+  }
+
+  .ios-group-page .photo-dropzone-icon svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .ios-group-page .photo-dropzone-meta {
+    font-size: 11px;
   }
 
   .ios-group-page .face-selection-controls {
@@ -1116,7 +1140,7 @@
 
   .ios-group-page .face-section-heading-row {
     align-items: center;
-    flex-direction: row;
+    justify-content: space-between;
     gap: 12px;
     margin-top: 24px;
     padding-block: 8px;
@@ -1189,7 +1213,7 @@
   }
 
   .ios-group-page .face-section-heading-row {
-    align-items: flex-start;
+    align-items: center;
   }
 
   .ios-group-page .face-selection-controls {
