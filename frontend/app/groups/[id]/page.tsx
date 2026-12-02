@@ -1010,17 +1010,16 @@ export default function GroupGalleryPage() {
                   <h2 id="upload-title">Add photos</h2>
                   <p>Drop your photos here, or click anywhere to browse.</p>
                 </div>
-                <p className="photo-dropzone-meta">JPEG, PNG, or WebP · up to 10 MB each</p>
               </label>
 
-              {uploads.length > 0 && (
+              {uploads.some((upload) => upload.state === "error" && upload.file && upload.userId) && (
                 <motion.ul
                   className="upload-queue"
-                  aria-label="Photos selected for upload"
+                  aria-label="Uploads needing retry"
                   layout={!shouldReduceMotion}
                 >
                   <AnimatePresence initial={false}>
-                    {uploads.map((upload) => (
+                    {uploads.filter((upload) => upload.state === "error" && upload.file && upload.userId).map((upload) => (
                       <motion.li
                         className="upload-queue-item"
                         key={upload.id}
@@ -1033,14 +1032,11 @@ export default function GroupGalleryPage() {
                           ease: [0.22, 1, 0.36, 1],
                         }}
                       >
-                        <span className="upload-queue-name">{upload.name}</span>
-                        {upload.state === "error" && upload.file && upload.userId && (
-                          <span className="upload-queue-status">
-                            <button type="button" onClick={() => void retryUpload(upload)}>
-                              Retry
-                            </button>
-                          </span>
-                        )}
+                        <span className="upload-queue-status">
+                          <button type="button" aria-label="Retry photo upload" onClick={() => void retryUpload(upload)}>
+                            Retry upload
+                          </button>
+                        </span>
                       </motion.li>
                     ))}
                   </AnimatePresence>
