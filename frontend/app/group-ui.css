@@ -1,7 +1,7 @@
 .ios-group-page {
   min-height: 100vh;
-  background: #fffefa;
-  color: #28221b;
+  background: var(--color-surface);
+  color: var(--color-ink);
 }
 
 .ios-group-page a:hover {
@@ -14,7 +14,7 @@
 }
 
 .ios-group-page .back-link {
-  color: #726b61;
+  color: var(--color-muted);
   transition: color 180ms ease;
 }
 
@@ -97,10 +97,10 @@
 .ios-group-page .photo-upload-card {
   margin: 0 0 20px;
   padding: 22px 24px;
-  border: 1px solid #0000000b;
+  border: 1px solid var(--color-photo-upload-border);
   border-radius: 20px;
-  background: #fff;
-  box-shadow: 0 7px 20px #28221b12;
+  background: var(--color-photo-upload-surface);
+  box-shadow: var(--shadow-photo-upload-card);
 }
 
 .ios-group-page .photo-upload-heading {
@@ -118,10 +118,10 @@
   justify-content: center;
   gap: 10px;
   padding: 24px;
-  border: 1px dashed var(--color-border);
+  border: 1px dashed var(--color-photo-dropzone-border);
   border-radius: 16px;
-  background: #fffdfa;
-  box-shadow: 0 3px 10px #28221b0c;
+  background: var(--color-photo-dropzone-surface);
+  box-shadow: var(--shadow-photo-dropzone);
   text-align: center;
   cursor: pointer;
   transition: border-color 160ms ease, background 160ms ease;
@@ -134,7 +134,7 @@
 
 .ios-group-page .photo-dropzone.is-dragging {
   border-color: var(--color-primary);
-  background: #fff8e9;
+  background: var(--color-photo-dropzone-active);
 }
 
 .ios-group-page .photo-dropzone-icon {
@@ -143,7 +143,7 @@
   height: 42px;
   place-items: center;
   border-radius: 13px;
-  background: #fffaf0;
+  background: var(--color-photo-dropzone-icon);
   color: var(--color-primary);
 }
 
@@ -616,8 +616,8 @@
   padding: max(28px, env(safe-area-inset-top)) 26px max(28px, env(safe-area-inset-bottom));
   border-left: 1px solid #0000000d;
   border-radius: 26px 0 0 26px;
-  background: #fffdfa;
-  color: #28221b;
+  background: var(--color-photo-dropzone-surface);
+  color: var(--color-ink);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-synthesis: none;
   box-shadow: -20px 0 60px #28221b30;
@@ -1017,22 +1017,23 @@
 }
 
 .ios-group-page .all-photos-option .collection-card {
-  box-shadow: 0 7px 18px #28221b12;
+  border-color: var(--color-photo-upload-border);
+  box-shadow: var(--shadow-all-photos-card);
 }
 
 .ios-group-page .collection-cover {
   aspect-ratio: 1.12;
-  background: #e4d09c;
+  background: var(--color-collection-cover);
 }
 
 .ios-group-page .no-face-cover {
-  background: #e6c5c5;
-  color: #75484a;
+  background: var(--color-no-face-cover);
+  color: var(--color-no-face-cover-ink);
 }
 
 .ios-group-page .unprocessed-cover {
-  background: #e4d09c;
-  color: #70551d;
+  background: var(--color-collection-cover);
+  color: var(--color-unprocessed-cover-ink);
 }
 
 .ios-group-page .collection-cover.face-cover {
@@ -1040,8 +1041,8 @@
   aspect-ratio: 1;
   margin: 0;
   border-radius: 30%;
-  background: #e4d09c;
-  filter: drop-shadow(0 9px 14px #28221b20);
+  background: var(--color-collection-cover);
+  filter: drop-shadow(var(--shadow-face-cover));
   box-shadow: none;
 }
 
