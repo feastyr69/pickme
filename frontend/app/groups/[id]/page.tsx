@@ -1196,7 +1196,13 @@ export default function GroupGalleryPage() {
               </h2>
               {group?.is_owner && overview.face_groups.length > 0 && (
                 <div className="face-selection-controls" ref={faceSelectionControlsRef}>
+                  <svg className="face-selection-filter-defs" aria-hidden="true" focusable="false">
+                    <defs><filter id="face-selection-goo"><feGaussianBlur in="SourceGraphic" stdDeviation="5" result="blur" /><feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -8" result="goo" /><feComposite in="SourceGraphic" in2="goo" operator="atop" /></filter></defs>
+                  </svg>
                   <button className={`face-selection-toggle${faceSelectionMenuOpen ? " is-open" : ""}`} type="button" aria-label="Face selection options" title="Selection options" aria-expanded={faceSelectionMenuOpen} aria-controls="face-selection-menu" onClick={() => setFaceSelectionMenuOpen((open) => !open)}>
+                    <AnimatePresence initial={false}>
+                      {!faceSelectionMenuOpen && <motion.span layoutId="face-selection-goo-shape" className="face-selection-goo-trigger" transition={shouldReduceMotion ? { duration: 0.12 } : { type: "spring", stiffness: 420, damping: 30 }} aria-hidden="true" />}
+                    </AnimatePresence>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /><circle cx="8" cy="7" r="1" fill="currentColor" /><circle cx="16" cy="12" r="1" fill="currentColor" /><circle cx="10" cy="17" r="1" fill="currentColor" /></svg>
                   </button>
                   <AnimatePresence>
@@ -1211,6 +1217,7 @@ export default function GroupGalleryPage() {
                         exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92, y: -4 }}
                         transition={shouldReduceMotion ? { duration: 0.12 } : { type: "spring", stiffness: 440, damping: 28, mass: 0.75 }}
                       >
+                        <motion.span layoutId="face-selection-goo-shape" className="face-selection-goo-panel" transition={shouldReduceMotion ? { duration: 0.12 } : { type: "spring", stiffness: 420, damping: 30 }} aria-hidden="true" />
                         <div className="face-selection-menu-heading">
                           <span>Face selection</span>
                           <span className="face-selection-menu-count" role="status" aria-live="polite">{selectedFaceGroupIDs.length} selected</span>
