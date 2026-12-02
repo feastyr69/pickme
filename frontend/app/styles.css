@@ -28,6 +28,74 @@
     text-decoration: none;
   }
 }
+
+.ios-groups-page .ios-group-card,
+.ios-groups-page .ios-group-card:hover,
+.ios-groups-page .ios-group-card:focus-visible {
+  color: inherit;
+  text-decoration: none;
+}
+
+.ios-signout {
+  display: inline-flex;
+  width: 110px;
+  min-height: 44px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 650;
+  box-shadow: var(--shadow-signout-button);
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    box-shadow 150ms ease,
+    color 150ms ease,
+    transform 120ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ios-signout:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.ios-signout:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+.ios-signout:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
+.ios-signout-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ios-signout:hover:not(:disabled) {
+    border-color: var(--color-primary-border);
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+    box-shadow: var(--shadow-signout-button-hover);
+    transform: translateY(-1px);
+  }
+}
+
 :root{--ink:var(--color-ink);--cream:var(--color-canvas);--line:var(--color-border);--muted:var(--color-muted);--orange:var(--color-amber)}*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:16px}button,input{font:inherit}button{cursor:pointer}.brand{font:800 1.7rem 'Manrope',sans-serif;letter-spacing:-.08em;color:#19332a;text-decoration:none}.brand span{color:var(--color-primary)}.auth-shell{min-height:100vh;display:grid;grid-template-columns:minmax(360px,1fr) 1fr;padding:clamp(24px,6vw,90px);gap:5vw;align-items:center;max-width:1440px;margin:auto}.auth-card{max-width:480px;margin:auto;width:100%}.eyebrow{font-size:.72rem;letter-spacing:.16em;font-weight:700;color:var(--color-primary);margin:52px 0 18px}.auth-card h1,.groups-content>h1{font:800 clamp(2.6rem,5vw,4.5rem)/1.04 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.06em;margin:0}.subtext{color:var(--muted);line-height:1.7;margin:18px 0 34px}.google-button,.primary-button{height:52px;border:0;border-radius:12px;background:var(--color-primary);color:white;font-weight:700;padding:0 22px;transition:transform .2s,background .2s}.google-button{width:100%;background:var(--color-surface);border:1px solid var(--line);color:var(--ink);display:flex;gap:12px;align-items:center;justify-content:center}.google-button span{font-weight:800;color:#4285f4}.google-button:hover,.primary-button:hover{transform:translateY(-1px);background:var(--color-primary-pressed);color:white}.fine-print{font-size:.82rem;color:var(--muted);text-align:center;margin-top:20px}.photo-panel{min-height:580px;height:72vh;max-height:760px;position:relative;border-radius:32px;background:#f2f2f7;overflow:hidden}.photo{position:absolute;border-radius:24px;background-size:cover;background-position:center;box-shadow:var(--shadow-face-cover)}.photo-one{width:53%;height:62%;top:8%;left:9%;transform:rotate(-7deg);background:var(--color-collection-cover)}.photo-two{width:48%;height:58%;right:7%;top:20%;transform:rotate(8deg);background:var(--color-primary-border)}.photo-three{width:45%;height:42%;left:26%;bottom:6%;transform:rotate(-2deg);background:var(--color-no-face-cover)}.photo-note{position:absolute;bottom:34px;left:36px;background:var(--color-surface);padding:16px 22px;border-radius:14px;font:700 1.1rem -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;transform:rotate(-3deg);box-shadow:var(--shadow-elevation-1)}.photo-note span{color:var(--color-amber);margin-left:6px}.groups-shell{min-height:100vh}.topbar{height:82px;padding:0 clamp(24px,7vw,110px);display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line)}.text-button{border:0;background:none;color:var(--color-primary);font-weight:700;padding:12px}.groups-content{max-width:1000px;padding:68px 24px;margin:auto}.groups-content .eyebrow{margin:0 0 14px}.groups-content>h1{font-size:3.4rem}.groups-content>.subtext{margin:10px 0 38px}.create-form{padding:24px;background:var(--color-surface);border:1px solid var(--line);border-radius:18px}.create-form label{display:block;font-weight:700;margin-bottom:12px}.form-row{display:flex;gap:12px}.form-row input{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:0 15px;outline-color:var(--color-primary)}.primary-button{white-space:nowrap}.empty{margin:64px auto;text-align:center;max-width:420px}.empty-mark,.group-mark{color:var(--color-amber);font-size:2rem}.empty h2,.group-card h2{font:700 1.35rem -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.empty p,.group-card p,.state{color:var(--muted);line-height:1.6}.group-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px;margin-top:32px}.group-card{background:var(--color-surface);border:1px solid var(--line);border-radius:18px;padding:22px}.group-card h2{margin:18px 0 6px}.group-card p{font-size:.88rem;margin:0}.error{color:var(--color-danger);background:var(--color-danger-soft);border-radius:10px;padding:12px 14px;line-height:1.5}.state{padding:30px 0}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--color-primary);outline-offset:3px}@media(max-width:760px){.auth-shell{grid-template-columns:1fr;padding:28px 22px}.auth-card{padding:12px 4px}.auth-card .eyebrow{margin-top:42px}.photo-panel{min-height:320px;height:42vh}.groups-content{padding-top:46px}.groups-content>h1{font-size:2.8rem}.form-row{flex-direction:column}.form-row input{height:50px}.primary-button{width:100%}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
 
 .group-upload{display:flex;flex-direction:column;align-items:flex-start;gap:10px;margin-top:20px}
@@ -180,6 +248,8 @@
   --shadow-group-trigger-hover: 0 8px 20px rgb(0 122 255 / 14%), inset 0 1px 0 rgb(255 255 255 / 90%);
   --shadow-group-drawer: -20px 0 56px rgb(28 28 30 / 24%), -1px 0 0 rgb(255 255 255 / 75%);
   --shadow-group-card: 0 8px 24px rgb(28 28 30 / 7%), inset 0 1px 0 rgb(255 255 255 / 82%);
+  --shadow-signout-button: 0 2px 8px var(--color-shadow-soft), inset 0 1px 0 rgb(255 255 255 / 88%);
+  --shadow-signout-button-hover: 0 5px 14px var(--color-primary-shadow), inset 0 1px 0 rgb(255 255 255 / 90%);
 
   --ink: var(--color-ink);
   --cream: var(--color-canvas);

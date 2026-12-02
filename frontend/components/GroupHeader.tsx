@@ -26,13 +26,28 @@ export default function GroupHeader({ href, onSignOut }: GroupHeaderProps) {
         pick<span>ME</span>
       </Link>
       <button
-        className="ios-signout min-h-11 rounded-full px-4 text-sm font-semibold text-[var(--color-muted)] transition-colors hover:bg-black/[0.045] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
+        className="ios-signout"
         onClick={() => void signOut()}
         type="button"
         disabled={signingOut}
         aria-busy={signingOut}
       >
-        {signingOut ? <LoadingLabel>Signing out…</LoadingLabel> : "Sign out"}
+        {signingOut ? (
+          <LoadingLabel>Signing out…</LoadingLabel>
+        ) : (
+          <>
+            <svg
+              className="ios-signout-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path d="m10 17 5-5-5-5M15 12H3" />
+              <path d="M13 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5" />
+            </svg>
+            <span>Sign out</span>
+          </>
+        )}
       </button>
     </header>
   );
