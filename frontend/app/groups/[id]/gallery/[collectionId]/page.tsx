@@ -183,18 +183,18 @@ export default function CollectionGalleryPage() {
   }
 
   return (
-    <main className="ios-gallery-page min-h-screen bg-[#f4f5f7] text-[#17191d]">
+    <main className="ios-gallery-page min-h-screen bg-[var(--color-canvas)] text-[var(--color-ink)]">
       <GroupHeader href="/groups" onSignOut={signOut} />
       <section
         className="ios-gallery-content mx-auto w-full max-w-[1240px] px-5 pb-20 pt-7 sm:px-8 sm:pt-10 lg:px-12"
         aria-labelledby="gallery-title"
       >
         <Link
-          className="ios-back-link inline-flex min-h-11 items-center gap-2 rounded-full pr-3 text-[14px] font-semibold text-[#5c646d] transition-colors hover:text-[#177a52] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#23855d]"
+          className="ios-back-link inline-flex min-h-11 items-center gap-2 rounded-full pr-3 text-[14px] font-semibold text-[var(--color-muted)] transition-colors hover:text-[var(--color-primary-pressed)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
           href={`/groups/${encodeURIComponent(groupId)}`}
         >
           <span
-            className="grid size-8 place-items-center rounded-full bg-white text-[#5d656d] shadow-sm"
+            className="grid size-8 place-items-center rounded-full bg-white text-[var(--color-muted)] shadow-sm"
             aria-hidden="true"
           >
             <svg
@@ -218,7 +218,7 @@ export default function CollectionGalleryPage() {
           transition={{ duration: shouldReduceMotion ? 0 : 0.4, ease: [0.22, 1, 0.36, 1] }}
         >
           <div>
-            <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#78817c]">
+            <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.14em] text-[var(--color-muted)]">
               Photo collection
             </p>
             <h1
@@ -228,16 +228,16 @@ export default function CollectionGalleryPage() {
               {title}
             </h1>
             {!loading && !error && (
-              <p className="mt-3 text-[15px] font-medium text-[#737a82]">
+              <p className="mt-3 text-[15px] font-medium text-[var(--color-muted)]">
                 {photos.length} {photos.length === 1 ? "photo" : "photos"}
               </p>
             )}
           </div>
           {!loading && !error && photos.length > 0 && (
-            <span className="inline-flex min-h-10 w-fit items-center gap-2 rounded-full border border-black/[0.045] bg-white px-4 text-[13px] font-medium text-[#687079] shadow-sm">
+            <span className="inline-flex min-h-10 w-fit items-center gap-2 rounded-full border border-black/[0.045] bg-white px-4 text-[13px] font-medium text-[var(--color-muted)] shadow-sm">
               <svg
                 aria-hidden="true"
-                className="size-4 text-[#328c62]"
+                className="size-4 text-[var(--color-primary)]"
                 viewBox="0 0 20 20"
                 fill="none"
                 stroke="currentColor"
@@ -272,12 +272,12 @@ export default function CollectionGalleryPage() {
           </div>
         ) : error ? (
           <motion.div
-            className="ios-gallery-state mx-auto mt-12 max-w-[520px] rounded-[28px] border border-black/[0.05] bg-white px-6 py-10 text-center shadow-[0_10px_35px_rgba(22,33,28,0.025)] sm:px-10 sm:py-12"
+            className="ios-gallery-state mx-auto mt-12 max-w-[520px] rounded-[28px] border border-black/[0.05] bg-white px-6 py-10 text-center shadow-[0_10px_35px_rgba(23,25,35,0.025)] sm:px-10 sm:py-12"
             role="alert"
             initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
           >
-            <span className="mx-auto grid size-[58px] place-items-center rounded-[20px] bg-[#fff0ed] text-[#b84d40]">
+            <span className="mx-auto grid size-[58px] place-items-center rounded-[20px] bg-[var(--color-danger-soft)] text-[var(--color-danger)]">
               <svg
                 aria-hidden="true"
                 className="size-7"
@@ -295,15 +295,15 @@ export default function CollectionGalleryPage() {
             <h2 className="mt-5 text-[20px] font-semibold tracking-[-0.035em]">
               Couldn’t load this collection
             </h2>
-            <p className="mt-2 text-[15px] leading-6 text-[#727982]">{error}</p>
+            <p className="mt-2 text-[15px] leading-6 text-[var(--color-muted)]">{error}</p>
           </motion.div>
         ) : photos.length === 0 ? (
           <motion.div
-            className="ios-gallery-state mx-auto mt-12 max-w-[520px] rounded-[28px] border border-black/[0.05] bg-white px-6 py-10 text-center shadow-[0_10px_35px_rgba(22,33,28,0.025)] sm:px-10 sm:py-12"
+            className="ios-gallery-state mx-auto mt-12 max-w-[520px] rounded-[28px] border border-black/[0.05] bg-white px-6 py-10 text-center shadow-[0_10px_35px_rgba(23,25,35,0.025)] sm:px-10 sm:py-12"
             initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
           >
-            <span className="mx-auto grid size-[62px] place-items-center rounded-[21px] bg-[#eaf5ef] text-[#21875e]">
+            <span className="mx-auto grid size-[62px] place-items-center rounded-[21px] bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
               <svg
                 aria-hidden="true"
                 className="size-8"
@@ -322,7 +322,7 @@ export default function CollectionGalleryPage() {
             <h2 className="mt-5 text-[20px] font-semibold tracking-[-0.035em]">
               No photos here yet
             </h2>
-            <p className="mt-2 text-[15px] leading-6 text-[#727982]">
+            <p className="mt-2 text-[15px] leading-6 text-[var(--color-muted)]">
               New uploads will appear once they finish processing.
             </p>
           </motion.div>
@@ -346,7 +346,7 @@ export default function CollectionGalleryPage() {
               });
               return (
                 <motion.button
-                  className="ios-photo-tile group relative block aspect-square w-full overflow-hidden rounded-[18px] bg-[#e8eaec] text-left shadow-[0_3px_13px_rgba(20,28,25,0.055)] outline-none focus-visible:ring-4 focus-visible:ring-[#21875e]/35 sm:rounded-[22px]"
+                  className="ios-photo-tile group relative block aspect-square w-full overflow-hidden rounded-[18px] bg-[var(--color-surface-raised)] text-left shadow-[0_3px_13px_rgba(23,25,35,0.055)] outline-none focus-visible:ring-4 focus-visible:ring-[var(--color-primary)]/35 sm:rounded-[22px]"
                   key={photo.id}
                   type="button"
                   onClick={() => {
@@ -380,7 +380,7 @@ export default function CollectionGalleryPage() {
       <AnimatePresence>
         {activePhoto && (
           <motion.div
-            className="ios-lightbox-backdrop fixed inset-0 z-30 grid place-items-center bg-[#101316]/95 p-3 backdrop-blur-md sm:p-6"
+            className="ios-lightbox-backdrop fixed inset-0 z-30 grid place-items-center bg-[#28221b]/95 p-3 backdrop-blur-md sm:p-6"
             onMouseDown={() => setActivePhoto(null)}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -438,7 +438,7 @@ export default function CollectionGalleryPage() {
                   {isOwner && (
                     <button
                       ref={deleteButtonRef}
-                      className="ios-lightbox-button min-h-11 rounded-full border border-[#ffaba0]/35 bg-[#a5372e] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#bc4036] disabled:opacity-50"
+                      className="ios-lightbox-button min-h-11 rounded-full border border-[var(--color-danger-border)]/35 bg-[var(--color-danger)] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#972f3b] disabled:opacity-50"
                       type="button"
                       disabled={downloading || deleting}
                       aria-busy={deleting}
@@ -462,8 +462,8 @@ export default function CollectionGalleryPage() {
                   </button>
                 </div>
               </div>
-              {downloadError && <p className="ios-lightbox-error mt-3 rounded-xl border border-[#ffb7ad]/20 bg-[#8f302a] px-4 py-2.5 text-sm text-white" role="alert">{downloadError}</p>}
-              {deleteError && <p className="ios-lightbox-error mt-3 rounded-xl border border-[#ffb7ad]/20 bg-[#8f302a] px-4 py-2.5 text-sm text-white" role="alert">{deleteError}</p>}
+              {downloadError && <p className="ios-lightbox-error mt-3 rounded-xl border border-[var(--color-danger-border)]/20 bg-[#b34249] px-4 py-2.5 text-sm text-white" role="alert">{downloadError}</p>}
+              {deleteError && <p className="ios-lightbox-error mt-3 rounded-xl border border-[var(--color-danger-border)]/20 bg-[#b34249] px-4 py-2.5 text-sm text-white" role="alert">{deleteError}</p>}
               <img
                 className="ios-lightbox-image mx-auto block max-h-[calc(100dvh-100px)] max-w-full rounded-[14px] object-contain sm:max-h-[calc(100dvh-112px)] sm:rounded-[18px]"
                 src={activePhoto.preview_url}

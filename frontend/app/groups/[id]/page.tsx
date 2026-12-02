@@ -1574,7 +1574,7 @@ export default function GroupGalleryPage() {
             {(reclusterError || overview.recluster_status === "failed") && (
               <div className="mt-4 flex justify-end">
                 <button
-                  className="text-sm font-semibold text-[#9d3027] underline underline-offset-2"
+                  className="text-sm font-semibold text-[var(--color-danger)] underline underline-offset-2"
                   type="button"
                   onClick={() =>
                     void requestRecluster().catch((failure: unknown) => {

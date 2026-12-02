@@ -26,7 +26,7 @@ export default function GroupHeader({ href, onSignOut }: GroupHeaderProps) {
         pick<span>ME</span>
       </Link>
       <button
-        className="ios-signout min-h-11 rounded-full px-4 text-sm font-semibold text-[#555b64] transition-colors hover:bg-black/[0.045] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#23855d]"
+        className="ios-signout min-h-11 rounded-full px-4 text-sm font-semibold text-[var(--color-muted)] transition-colors hover:bg-black/[0.045] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
         onClick={() => void signOut()}
         type="button"
         disabled={signingOut}
