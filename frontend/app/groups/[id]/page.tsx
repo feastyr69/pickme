@@ -246,15 +246,13 @@ export default function GroupGalleryPage() {
     function handleSelectionKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape" || groupPanelOpen) return;
       event.preventDefault();
-      setFaceSelectionMenuOpen(false);
-      setFaceGroupSelectionMode(false);
-      setSelectedFaceGroupIDs([]);
+      closeFaceSelectionMenu();
     }
 
     function handleOutsidePointerDown(event: PointerEvent) {
-      if (!faceSelectionControlsRef.current?.contains(event.target as Node)) {
-        setFaceSelectionMenuOpen(false);
-      }
+      const target = event.target;
+      if (target instanceof Element && target.closest("#face-group-collection")) return;
+      if (!faceSelectionControlsRef.current?.contains(target as Node)) closeFaceSelectionMenu();
     }
 
     window.addEventListener("keydown", handleSelectionKeyDown);
@@ -833,6 +831,11 @@ export default function GroupGalleryPage() {
     setSelectedFaceGroupIDs([]);
   }
 
+  function closeFaceSelectionMenu() {
+    setFaceSelectionMenuOpen(false);
+    finishFaceGroupSelection();
+  }
+
   return (
     <main className="groups-shell ios-group-page">
       <GroupHeader href="/groups" onSignOut={signOut} />
@@ -1199,11 +1202,22 @@ export default function GroupGalleryPage() {
                   <svg className="face-selection-filter-defs" aria-hidden="true" focusable="false">
                     <defs><filter id="face-selection-goo"><feGaussianBlur in="SourceGraphic" stdDeviation="5" result="blur" /><feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -8" result="goo" /><feComposite in="SourceGraphic" in2="goo" operator="atop" /></filter></defs>
                   </svg>
-                  <button className={`face-selection-toggle${faceSelectionMenuOpen ? " is-open" : ""}`} type="button" aria-label="Face selection options" title="Selection options" aria-expanded={faceSelectionMenuOpen} aria-controls="face-selection-menu" onClick={() => setFaceSelectionMenuOpen((open) => !open)}>
+                  <button className={`face-selection-toggle${faceSelectionMenuOpen ? " is-open" : ""}`} type="button" aria-label={faceSelectionMenuOpen ? "Close face selection options" : "Open face selection options"} title={faceSelectionMenuOpen ? "Close" : "Selection options"} aria-expanded={faceSelectionMenuOpen} aria-controls="face-selection-menu" onClick={() => {
+                    if (faceSelectionMenuOpen) closeFaceSelectionMenu();
+                    else {
+                      setSelectedFaceGroupIDs([]);
+                      setFaceGroupSelectionMode(true);
+                      setFaceSelectionMenuOpen(true);
+                    }
+                  }}>
                     <AnimatePresence initial={false}>
                       {!faceSelectionMenuOpen && <motion.span layoutId="face-selection-goo-shape" className="face-selection-goo-trigger" transition={shouldReduceMotion ? { duration: 0.12 } : { type: "spring", stiffness: 420, damping: 30 }} aria-hidden="true" />}
                     </AnimatePresence>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /><circle cx="8" cy="7" r="1" fill="currentColor" /><circle cx="16" cy="12" r="1" fill="currentColor" /><circle cx="10" cy="17" r="1" fill="currentColor" /></svg>
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.svg key={faceSelectionMenuOpen ? "close" : "select"} viewBox="0 0 24 24" aria-hidden="true" initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.72, rotate: faceSelectionMenuOpen ? -35 : 35 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} exit={{ opacity: 0, scale: 0.72, rotate: faceSelectionMenuOpen ? 35 : -35 }} transition={{ duration: shouldReduceMotion ? 0.1 : 0.2, ease: [0.22, 1, 0.36, 1] }}>
+                        {faceSelectionMenuOpen ? <path d="m6 6 12 12M18 6 6 18" /> : <><path d="M5 7h14M5 12h14M5 17h14" /><circle cx="8" cy="7" r="1" fill="currentColor" /><circle cx="16" cy="12" r="1" fill="currentColor" /><circle cx="10" cy="17" r="1" fill="currentColor" /></>}
+                      </motion.svg>
+                    </AnimatePresence>
                   </button>
                   <AnimatePresence>
                     {faceSelectionMenuOpen && (
@@ -1218,11 +1232,8 @@ export default function GroupGalleryPage() {
                         transition={shouldReduceMotion ? { duration: 0.12 } : { type: "spring", stiffness: 440, damping: 28, mass: 0.75 }}
                       >
                         <motion.span layoutId="face-selection-goo-shape" className="face-selection-goo-panel" transition={shouldReduceMotion ? { duration: 0.12 } : { type: "spring", stiffness: 420, damping: 30 }} aria-hidden="true" />
-                        <div className="face-selection-menu-heading">
-                          <span>Face selection</span>
-                          <span className="face-selection-menu-count" role="status" aria-live="polite">{selectedFaceGroupIDs.length} selected</span>
-                        </div>
-                        <button className="face-selection-menu-item" type="button" onClick={() => { setFaceGroupSelectionMode(true); setSelectedFaceGroupIDs(overview.face_groups.map((face) => face.id)); setFaceSelectionMenuOpen(false); }}>
+                        <div className="face-selection-menu-count" role="status" aria-live="polite">{selectedFaceGroupIDs.length} selected</div>
+                        <button className="face-selection-menu-item" type="button" onClick={() => { setFaceGroupSelectionMode(true); setSelectedFaceGroupIDs(overview.face_groups.map((face) => face.id)); }}>
                           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 9.5 17 19 7" /></svg><span>Select all</span>
                         </button>
                         <button className="face-selection-menu-item" type="button" disabled={selectedFaceGroupIDs.length === 0} onClick={() => { setFaceGroupSelectionMode(true); setSelectedFaceGroupIDs([]); }}>
@@ -1235,7 +1246,6 @@ export default function GroupGalleryPage() {
                         <button className="face-selection-menu-item is-destructive" type="button" disabled title="Coming soon">
                           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg><span>Delete</span><span className="face-selection-menu-hint">Soon</span>
                         </button>
-                        {faceGroupSelectionMode && <button className="face-selection-menu-done" type="button" onClick={() => { finishFaceGroupSelection(); setFaceSelectionMenuOpen(false); }}>Done</button>}
                       </motion.div>
                     )}
                   </AnimatePresence>

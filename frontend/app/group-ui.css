@@ -292,9 +292,12 @@
 }
 
 .ios-group-page .face-selection-menu-count {
+  padding: 5px 10px 9px;
   color: #236b49;
+  font-size: 12px;
+  font-weight: 650;
+  text-align: right;
   letter-spacing: 0;
-  text-transform: none;
 }
 
 .ios-group-page .face-selection-menu-item {
@@ -355,20 +358,7 @@
   background: #e9eeeb;
 }
 
-.ios-group-page .face-selection-menu-done {
-  width: 100%;
-  min-height: 44px;
-  margin-top: 5px;
-  border: 0;
-  border-radius: 14px;
-  background: #eaf5ee;
-  color: #236b49;
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.ios-group-page .face-selection-menu-item:focus-visible,
-.ios-group-page .face-selection-menu-done:focus-visible {
+.ios-group-page .face-selection-menu-item:focus-visible {
   outline: 3px solid #23855d;
   outline-offset: 2px;
 }
@@ -1105,6 +1095,7 @@
   }
 
   .ios-group-page .face-selection-menu-count {
+    padding: 3px 8px 6px;
     font-size: 9px;
   }
 
