@@ -1,0 +1,58 @@
+services:
+  extractor:
+    build:
+      context: .
+      dockerfile: ai/Dockerfile
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+
+  api:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+      SUPABASE_URL: ${SUPABASE_URL:?Set SUPABASE_URL in .env}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+      FACE_EXTRACTOR_URL: http://extractor:8000
+      FACE_MATCH_THRESHOLD: ${FACE_MATCH_THRESHOLD:-0.50}
+      B2_REGION: ${B2_REGION:?Set B2_REGION in .env}
+      B2_ENDPOINT: ${B2_ENDPOINT:?Set B2_ENDPOINT in .env}
+      B2_KEY_ID: ${B2_KEY_ID:?Set B2_KEY_ID in .env}
+      B2_APP_KEY: ${B2_APP_KEY:?Set B2_APP_KEY in .env}
+      B2_BUCKET: ${B2_BUCKET:?Set B2_BUCKET in .env}
+      SUPABASE_S3_REGION: ${SUPABASE_S3_REGION:?Set SUPABASE_S3_REGION in .env}
+      SUPABASE_S3_ENDPOINT: ${SUPABASE_S3_ENDPOINT:?Set SUPABASE_S3_ENDPOINT in .env}
+      SUPABASE_S3_KEY_ID: ${SUPABASE_S3_KEY_ID:?Set SUPABASE_S3_KEY_ID in .env}
+      SUPABASE_S3_SECRET: ${SUPABASE_S3_SECRET:?Set SUPABASE_S3_SECRET in .env}
+      SUPABASE_BUCKET: ${SUPABASE_BUCKET:-media}
+    ports:
+      - "8080:8080"
+    depends_on:
+      extractor:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:?Set NEXT_PUBLIC_SUPABASE_URL in .env}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:?Set NEXT_PUBLIC_SUPABASE_ANON_KEY in .env}
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080}
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy

@@ -72,6 +72,16 @@ server/
 
 ## Local development
 
+### Run with Docker Compose
+
+Docker Compose runs the Next.js frontend, Go API, and CPU face extractor. Supabase and Backblaze B2 remain external services.
+
+1. Copy `.env.example` to `.env` and fill in the Supabase, database, and storage credentials. The `NEXT_PUBLIC_*` values are compiled into the frontend image, so rebuild it after changing them.
+2. Start the stack with `docker compose up --build`.
+3. Open <http://localhost:3000>. The API and extractor health endpoints are available at `http://localhost:8080/health` and `http://localhost:8000/health`.
+
+The API reaches the extractor at `http://extractor:8000` on the Compose network. The extractor downloads its InsightFace model on first startup, so its initial health check can take a few minutes. Configure Supabase Auth redirect URLs and storage CORS for `http://localhost:3000` as described below. Stop the stack with `docker compose down`; no database or photo data is stored in Compose volumes.
+
 ### Prerequisites
 
 - Go 1.22 or newer
