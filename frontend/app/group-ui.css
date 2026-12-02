@@ -277,9 +277,21 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 10px;
+  padding: 0;
   background: transparent;
   transform-origin: bottom right;
+}
+
+.ios-group-page .face-selection-glass {
+  width: 100%;
+  color: #252b28;
+}
+
+.ios-group-page .face-selection-glass-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px;
 }
 
 .ios-group-page .face-selection-menu-heading {
@@ -1130,6 +1142,43 @@
 
   .ios-group-page .photo-dropzone-meta {
     font-size: 11px;
+  }
+
+  .ios-group-page .all-photos-option {
+    display: block;
+    margin-top: 18px;
+  }
+
+  .ios-group-page .all-photos-option > .ios-collection-motion-wrap {
+    width: 100%;
+  }
+
+  .ios-group-page .all-photos-option .collection-card {
+    display: flex;
+    min-height: 88px;
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+    padding: 12px;
+  }
+
+  .ios-group-page .all-photos-option .collection-cover {
+    width: 64px;
+    height: 64px;
+    flex: 0 0 64px;
+    aspect-ratio: 1;
+    margin: 0;
+    border-radius: 15px;
+  }
+
+  .ios-group-page .all-photos-option .collection-card-copy {
+    min-width: 0;
+    padding: 0;
+    text-align: left;
+  }
+
+  .ios-group-page .all-photos-option .collection-card-copy p {
+    margin-top: 3px;
   }
 
   .ios-group-page .face-selection-controls {
