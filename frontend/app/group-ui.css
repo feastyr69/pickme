@@ -103,6 +103,47 @@
   box-shadow: var(--shadow-photo-upload-card);
 }
 
+@property --photo-upload-border-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0turn;
+}
+
+@keyframes photo-upload-border-spin {
+  to {
+    --photo-upload-border-angle: 1turn;
+  }
+}
+
+.ios-group-page .photo-upload-card.is-uploading {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(
+        var(--color-photo-upload-surface),
+        var(--color-photo-upload-surface)
+      ) padding-box,
+    conic-gradient(
+        from var(--photo-upload-border-angle, 0turn),
+        var(--color-photo-upload-border) 0deg 250deg,
+        var(--color-primary-border) 285deg,
+        var(--color-primary) 320deg,
+        var(--color-primary-border) 340deg,
+        var(--color-photo-upload-border) 360deg
+      )
+      border-box;
+  box-shadow: var(--shadow-photo-upload-card);
+  animation: photo-upload-border-spin 2.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ios-group-page .photo-upload-card.is-uploading {
+    border-color: var(--color-primary-border);
+    background: var(--color-photo-upload-surface);
+    box-shadow: var(--shadow-photo-upload-card);
+    animation: none;
+  }
+}
+
 .ios-group-page .photo-upload-heading {
   display: flex;
   align-items: center;
@@ -542,34 +583,23 @@
 
 .ios-group-page .group-panel-trigger {
   display: inline-flex;
-  min-height: 48px;
+  min-height: 44px;
   flex: 0 0 auto;
   align-items: center;
-  gap: 11px;
-  padding: 0 14px 0 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 17px;
-  background: var(--color-surface);
-  color: var(--color-ink);
-  font-size: 14px;
-  font-weight: 650;
-  box-shadow: var(--shadow-group-trigger);
-  transition:
-    border-color 160ms ease,
-    background-color 160ms ease,
-    box-shadow 160ms ease,
-    transform 160ms ease;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-muted);
+  font-weight: 700;
+  box-shadow: none;
+  text-decoration: none;
+  transition: color 180ms ease;
 }
 
 .ios-group-page .group-panel-trigger:hover {
-  border-color: var(--color-primary-border);
-  background: var(--color-primary-soft);
-  box-shadow: var(--shadow-group-trigger-hover);
-  transform: translateY(-1px);
-}
-
-.ios-group-page .group-panel-trigger:active {
-  transform: scale(0.98);
+  color: var(--color-primary-pressed);
+  text-decoration: none;
 }
 
 .ios-group-page .group-panel-trigger:focus-visible {
@@ -577,27 +607,6 @@
   outline-offset: 3px;
 }
 
-.ios-group-page .group-panel-trigger-icon {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  flex: 0 0 32px;
-  place-items: center;
-  color: var(--color-primary);
-  border-radius: 11px;
-  background: var(--color-primary-soft);
-}
-
-.ios-group-page .group-panel-trigger-icon svg {
-  width: 19px;
-  height: 19px;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.7;
-}
-
-.ios-group-page .group-panel-member-count,
 .group-drawer-panel .group-drawer-member-heading > span {
   display: grid;
   min-width: 26px;
@@ -1237,13 +1246,6 @@
 
   .ios-group-page .photo-upload-heading .gallery-add-button {
     width: auto;
-  }
-
-  .ios-group-page .group-panel-trigger {
-    width: auto;
-    min-height: 48px;
-    justify-content: flex-start;
-    padding: 0 13px 0 9px;
   }
 
   .group-drawer-panel {

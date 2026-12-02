@@ -102,7 +102,7 @@ export function LiquidGlass({
           mode === "pending"
             ? `rgb(255 255 255 / ${tint})`
             : mode === "simple"
-              ? "rgb(255 255 255 / 0.38)"
+              ? "rgb(255 255 255 / 0.48)"
               : "rgb(255 255 255 / 0.96)",
         backdropFilter: backdrop,
         WebkitBackdropFilter: backdrop,

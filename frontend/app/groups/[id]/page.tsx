@@ -900,20 +900,15 @@ export default function GroupGalleryPage() {
           {group && (
             <button
               ref={groupPanelTriggerRef}
-              className="group-panel-trigger"
+              className="back-link group-panel-trigger"
               type="button"
               aria-haspopup="dialog"
               aria-expanded={groupPanelOpen}
               aria-controls="group-details-panel"
               onClick={() => setGroupPanelOpen(true)}
             >
-              <span className="group-panel-trigger-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none">
-                  <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m16 0v-2a4 4 0 0 0-3-3.87M14 3.13a4 4 0 0 1 0 7.75M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" />
-                </svg>
-              </span>
-              <span>Group</span>
-              <span className="group-panel-member-count">{members.length}</span>
+              <span>This group</span>
+              <span aria-hidden="true">→</span>
             </button>
           )}
         </div>
@@ -972,7 +967,7 @@ export default function GroupGalleryPage() {
             </motion.div>
 
             <motion.section
-              className="photo-upload-card"
+              className={`photo-upload-card${uploading ? " is-uploading" : ""}`}
               aria-labelledby="upload-title"
               initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}

@@ -72,7 +72,7 @@ export default function ToastViewport() {
               aberration={16.5}
               bevelDepth={50}
               frost={2.8}
-              tint={0.12}
+              tint={0.42}
               contentClassName="relative z-[1] flex w-full items-center gap-2.5"
               role={item.kind === "error" ? "alert" : "status"}
               aria-live={item.kind === "error" ? "assertive" : "polite"}
