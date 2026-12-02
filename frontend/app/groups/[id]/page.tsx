@@ -160,6 +160,10 @@ export default function GroupGalleryPage() {
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const [reclusterError, setReclusterError] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [editingGroupName, setEditingGroupName] = useState(false);
+  const [groupNameDraft, setGroupNameDraft] = useState("");
+  const [savingGroupName, setSavingGroupName] = useState(false);
+  const [groupNameError, setGroupNameError] = useState("");
   const [deleteError, setDeleteError] = useState("");
   const [members, setMembers] = useState<GroupMember[]>([]);
   const [groupPanelOpen, setGroupPanelOpen] = useState(false);
@@ -763,6 +767,49 @@ export default function GroupGalleryPage() {
     }
   }
 
+  async function renameGroup() {
+    const name = groupNameDraft.trim();
+    if (!name) {
+      setGroupNameError("Enter a group name.");
+      return;
+    }
+    if (!group || name === group.name) {
+      setEditingGroupName(false);
+      setGroupNameError("");
+      return;
+    }
+    setSavingGroupName(true);
+    setGroupNameError("");
+    try {
+      if (!supabase) throw new Error("Supabase is not configured.");
+      const { data, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const token = data.session?.access_token;
+      if (!token) throw new Error("Sign in before renaming this group.");
+      const response = await fetch(`${api}/api/groups/${encodeURIComponent(groupId)}`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      if (!response.ok) throw new Error((await response.text()) || "Could not rename this group.");
+      const updatedGroup = (await response.json()) as Group;
+      setGroup((current) => current ? { ...current, name: updatedGroup.name } : current);
+      setGroupNameDraft(updatedGroup.name);
+      setEditingGroupName(false);
+    } catch (renameFailure) {
+      setGroupNameError(renameFailure instanceof Error ? renameFailure.message : "Could not rename this group.");
+    } finally {
+      setSavingGroupName(false);
+    }
+  }
+
+  function cancelGroupRename() {
+    if (savingGroupName || !group) return;
+    setEditingGroupName(false);
+    setGroupNameDraft(group.name);
+    setGroupNameError("");
+  }
+
   async function copyCurrentInviteLink() {
     setInviteBusy(true);
     setMembershipError("");
@@ -1035,7 +1082,29 @@ export default function GroupGalleryPage() {
                         <div className="group-drawer-header">
                           <div>
                             <p className="eyebrow">GROUP DETAILS</p>
-                            <h2 id="group-drawer-title">{group.name}</h2>
+                            <div className="group-title-row">
+                              {editingGroupName ? (
+                                <form className="group-name-editor" onSubmit={(event) => { event.preventDefault(); void renameGroup(); }}>
+                                  <input
+                                    id="group-drawer-title"
+                                    autoFocus
+                                    aria-label="Group name"
+                                    value={groupNameDraft}
+                                    size={Math.max(1, groupNameDraft.length)}
+                                    maxLength={120}
+                                    disabled={savingGroupName}
+                                    onChange={(event) => { setGroupNameDraft(event.target.value); setGroupNameError(""); }}
+                                    onKeyDown={(event) => {
+                                      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); cancelGroupRename(); }
+                                    }}
+                                  />
+                                </form>
+                              ) : <h2 id="group-drawer-title">{group.name}</h2>}
+                              {group.is_owner && !editingGroupName && <button className="group-name-edit-button" type="button" aria-label="Rename group" title="Rename group" onClick={() => { setGroupNameDraft(group.name); setGroupNameError(""); setEditingGroupName(true); }}>
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20Z" /></svg>
+                              </button>}
+                            </div>
+                            {groupNameError && <p className="group-name-error" role="alert">{groupNameError}</p>}
                             <p>Members and sharing</p>
                           </div>
                           <button

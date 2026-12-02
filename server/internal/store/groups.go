@@ -330,3 +330,22 @@ func (s *GroupStore) DeleteGroupForUser(ctx context.Context, ownerID, groupID st
 	}
 	return deleted, nil
 }
+
+func (s *GroupStore) RenameGroupForUser(ctx context.Context, ownerID, groupID, name string) (*Group, bool, error) {
+	var group Group
+	err := s.Pool.QueryRow(ctx, `
+		UPDATE groups
+		SET name = $3
+		WHERE id = $1 AND owner_id = $2
+		RETURNING id, name, created_at
+	`, groupID, ownerID, name).Scan(&group.ID, &group.Name, &group.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("rename group: %w", err)
+	}
+	group.IsOwner = true
+	s.Cache.Clear()
+	return &group, true, nil
+}

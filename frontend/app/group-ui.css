@@ -44,7 +44,7 @@
 
 .ios-group-page .gallery-heading h1 {
   font:
-    700 clamp(2.35rem, 7vw, 4rem) / 1.04 -apple-system,
+    700 clamp(2.6rem, 7.5vw, 4.5rem) / 1.04 -apple-system,
     BlinkMacSystemFont,
     "Segoe UI",
     sans-serif;
@@ -632,6 +632,11 @@
   border-bottom: 1px solid #e5ebe7;
 }
 
+.group-drawer-panel .group-drawer-header > div:first-child {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
 .group-drawer-panel .group-drawer-header .eyebrow {
   margin: 0 0 8px;
   color: #78817c;
@@ -646,6 +651,90 @@
     "Segoe UI",
     sans-serif;
   letter-spacing: -0.045em;
+}
+
+.group-drawer-panel .group-title-row {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  max-width: 360px;
+  align-items: center;
+  gap: 8px;
+}
+
+.group-drawer-panel .group-title-row h2,
+.group-drawer-panel .group-name-editor {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.group-drawer-panel .group-name-editor {
+  display: flex;
+  flex: 0 1 auto;
+  max-width: 100%;
+  margin-block: 0.83em;
+  margin-inline: 0;
+  padding: 0;
+  border: 0;
+}
+
+.group-drawer-panel .group-name-edit-button {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  border: 1px solid #e1e8e3;
+  border-radius: 13px;
+  background: #fff;
+  color: #326d4e;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.group-drawer-panel .group-name-edit-button:hover:not(:disabled) {
+  background: #edf6f0;
+}
+
+.group-drawer-panel .group-name-edit-button:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.group-drawer-panel .group-name-edit-button svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.group-drawer-panel .group-name-editor input {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: 700 1.65rem / 1.15 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: -0.045em;
+  caret-color: #23855d;
+}
+
+.group-drawer-panel .group-name-edit-button:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.group-drawer-panel .group-name-error {
+  margin: 8px 0 0;
+  color: #a33f39;
+  font-size: 13px;
 }
 
 .group-drawer-panel .group-drawer-header p:last-child {
@@ -1004,7 +1093,7 @@
 
   .ios-group-page .gallery-heading h1 {
     max-width: 100%;
-    font-size: clamp(2rem, 8.6vw, 2.8rem);
+    font-size: clamp(2.3rem, 10vw, 3.3rem);
     line-height: 1.06;
     overflow-wrap: anywhere;
   }
