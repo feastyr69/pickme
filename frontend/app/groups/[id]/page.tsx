@@ -156,6 +156,7 @@ export default function GroupGalleryPage() {
   const [uploading, setUploading] = useState(false);
   const [userId, setUserId] = useState("");
   const [uploadQueueLoaded, setUploadQueueLoaded] = useState(false);
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const [reclusterError, setReclusterError] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -645,13 +646,11 @@ export default function GroupGalleryPage() {
     pumpUploads();
   }
 
-  async function handleFilesSelected(event: ChangeEvent<HTMLInputElement>) {
-    const input = event.currentTarget;
-    const files = Array.from(input.files ?? []);
-    input.value = "";
-    if (!files.length) return;
+  async function handleFilesSelected(files: FileList | File[]) {
+    const selectedFiles = Array.from(files);
+    if (!selectedFiles.length) return;
 
-    const jobs = files.map((file) => ({ id: crypto.randomUUID(), file }));
+    const jobs = selectedFiles.map((file) => ({ id: crypto.randomUUID(), file }));
     const initial = jobs.map(({ id, file }): UploadItem => {
       if (!allowedTypes.has(file.type))
         return {
@@ -708,6 +707,12 @@ export default function GroupGalleryPage() {
       }),
     );
     pumpUploads();
+  }
+
+  async function onFilesSelected(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    await handleFilesSelected(input.files ?? []);
+    input.value = "";
   }
 
   async function signOut() {
@@ -913,75 +918,36 @@ export default function GroupGalleryPage() {
                 delay: shouldReduceMotion ? 0 : 0.06,
               }}
             >
-              <div className="photo-upload-heading">
+              <input
+                id="gallery-file-input"
+                className="visually-hidden file-input"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                aria-label="Add photos to this group"
+                disabled={uploading || deleting || !uploadQueueLoaded}
+                multiple
+                onChange={onFilesSelected}
+              />
+              <label
+                htmlFor="gallery-file-input"
+                className={`photo-dropzone${isDraggingFiles ? " is-dragging" : ""}`}
+                aria-disabled={uploading || deleting || !uploadQueueLoaded}
+                onDragEnter={(event) => { event.preventDefault(); if (!uploading && !deleting) setIsDraggingFiles(true); }}
+                onDragOver={(event) => event.preventDefault()}
+                onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsDraggingFiles(false); }}
+                onDrop={(event) => { event.preventDefault(); setIsDraggingFiles(false); if (!uploading && !deleting) void handleFilesSelected(event.dataTransfer.files); }}
+              >
+                <div className="photo-dropzone-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none">
+                    <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </div>
                 <div className="photo-upload-copy">
                   <h2 id="upload-title">Add photos</h2>
-                  <p>Choose one or more photos to add to this group.</p>
+                  <p>Drop your photos here, or click anywhere to browse.</p>
                 </div>
-                <div className="gallery-add">
-                  <input
-                    id="gallery-file-input"
-                    className="visually-hidden file-input"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    aria-label="Choose photos to add to this group"
-                    disabled={uploading || deleting || !uploadQueueLoaded}
-                    multiple
-                    onChange={handleFilesSelected}
-                  />
-                  <motion.label
-                    className="primary-button gallery-add-button"
-                    htmlFor="gallery-file-input"
-                    aria-busy={!uploadQueueLoaded || uploading}
-                    aria-disabled={uploading || deleting || !uploadQueueLoaded}
-                    whileTap={
-                      shouldReduceMotion
-                        ? undefined
-                        : {
-                            scale: 0.98,
-                            transition: { type: "spring", stiffness: 500, damping: 32 },
-                          }
-                    }
-                  >
-                    {!uploadQueueLoaded ? (
-                      <LoadingLabel>Preparing uploads…</LoadingLabel>
-                    ) : uploading ? (
-                      <LoadingLabel>Uploading photos…</LoadingLabel>
-                    ) : (
-                      <>
-                        <svg
-                          aria-hidden="true"
-                          className="gallery-add-icon"
-                          viewBox="0 0 20 20"
-                          fill="none"
-                        >
-                          <path
-                            d="M3 5.75A1.75 1.75 0 0 1 4.75 4h10.5A1.75 1.75 0 0 1 17 5.75v8.5A1.75 1.75 0 0 1 15.25 16H4.75A1.75 1.75 0 0 1 3 14.25v-8.5Z"
-                            stroke="currentColor"
-                            strokeWidth="1.5"
-                          />
-                          <circle cx="7" cy="8" r="1.25" fill="currentColor" />
-                          <path
-                            d="m4.25 14 3.4-3.3a1 1 0 0 1 1.4.02l1.48 1.52 1.2-1.2a1 1 0 0 1 1.42 0L16 13.9"
-                            stroke="currentColor"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="1.5"
-                          />
-                          <path
-                            d="M14.5 2.5v4m-2-2h4"
-                            stroke="currentColor"
-                            strokeLinecap="round"
-                            strokeWidth="1.5"
-                          />
-                        </svg>
-                        Choose photos
-                      </>
-                    )}
-                  </motion.label>
-                  <p>JPEG, PNG, or WebP · up to 10 MB each</p>
-                </div>
-              </div>
+                <p className="photo-dropzone-meta">JPEG, PNG, or WebP · up to 10 MB each</p>
+              </label>
 
               {group?.is_owner && overview.face_groups.length > 0 && (
                 <div
@@ -1413,6 +1379,11 @@ export default function GroupGalleryPage() {
                   </motion.div>
                 );
               })}
+            </motion.div>
+            {(overview.no_face_count > 0 || overview.unprocessed_count > 0 || overview.unsure_count > 0) && (
+              <section aria-labelledby="other-photos-title">
+                <h2 id="other-photos-title" className="collection-section-heading">Other photos</h2>
+                <motion.div className="collection-grid ios-collection-grid" role="group" aria-label="Other photos" initial="hidden" animate="show">
               {overview.no_face_count > 0 && (
                 <motion.div
                   className="ios-collection-motion-wrap"
@@ -1485,41 +1456,20 @@ export default function GroupGalleryPage() {
                   </Link>
                 </motion.div>
               )}
-            </motion.div>
-            {overview.unsure_count > 0 && (
-              <section aria-labelledby="unsure-section-title">
-                <h2 id="unsure-section-title" className="collection-section-heading">
-                  Faces we might have missed
-                </h2>
-                <motion.div
-                  className="collection-grid ios-collection-grid"
-                  aria-label="Faces we might have missed"
-                  role="group"
-                  initial="hidden"
-                  animate="show"
-                >
-                  <motion.div
-                    className="ios-collection-motion-wrap"
-                    variants={{ hidden: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0 } }}
-                    transition={{
-                      duration: shouldReduceMotion ? 0 : 0.25,
-                      ease: [0.22, 1, 0.36, 1],
-                    }}
-                  >
-                    <Link
-                      className="collection-card"
-                      href={`/groups/${encodeURIComponent(groupId)}/gallery/unsure`}
-                    >
-                      <div className="collection-cover unprocessed-cover">
-                        <span aria-hidden="true">?</span>
-                        <span className="collection-badge">{overview.unsure_count}</span>
-                      </div>
-                      <div className="collection-card-copy">
-                        <h2>Unsure</h2>
-                        <p>Faces found in only one photo</p>
-                      </div>
-                    </Link>
-                  </motion.div>
+              {overview.unsure_count > 0 && (
+                <motion.div className="ios-collection-motion-wrap" key="possible-missed-faces">
+                  <Link className="collection-card" href={`/groups/${encodeURIComponent(groupId)}/gallery/unsure`}>
+                    <div className="collection-cover unprocessed-cover">
+                      <span aria-hidden="true">?</span>
+                      <span className="collection-badge">{overview.unsure_count}</span>
+                    </div>
+                    <div className="collection-card-copy">
+                      <h2>Possible missed faces</h2>
+                      <p>Faces found in only one photo</p>
+                    </div>
+                  </Link>
+                </motion.div>
+              )}
                 </motion.div>
               </section>
             )}

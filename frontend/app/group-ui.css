@@ -78,8 +78,7 @@
   box-shadow: 0 4px 10px #1f805826;
 }
 
-.ios-group-page .gallery-add-button:focus-visible,
-.ios-group-page .file-input:focus-visible + .gallery-add-button {
+.ios-group-page .file-input:focus-visible + .photo-dropzone {
   outline: 3px solid #23855d;
   outline-offset: 3px;
 }
@@ -109,6 +108,52 @@
   align-items: center;
   justify-content: space-between;
   gap: 24px;
+}
+
+.ios-group-page .photo-dropzone {
+  display: flex;
+  min-height: 190px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  border: 1px dashed #cbd6d0;
+  border-radius: 16px;
+  background: #f8faf9;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.ios-group-page .file-input:disabled + .photo-dropzone {
+  cursor: not-allowed;
+  opacity: 0.68;
+}
+
+.ios-group-page .photo-dropzone.is-dragging {
+  border-color: #23855d;
+  background: #edf7f1;
+}
+
+.ios-group-page .photo-dropzone-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 13px;
+  background: #e8f3ec;
+  color: #23855d;
+}
+
+.ios-group-page .photo-dropzone-icon svg {
+  width: 23px;
+  height: 23px;
+}
+
+.ios-group-page .photo-dropzone-meta {
+  color: #7b8580;
+  font-size: 0.82rem;
 }
 
 .ios-group-page .photo-upload-heading h2 {
