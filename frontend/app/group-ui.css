@@ -228,19 +228,20 @@
   position: absolute;
   z-index: -1;
   display: block;
-  border: 1px solid var(--color-primary-border);
-  background: #ffffff;
-  box-shadow: 0 12px 34px #28221b20, 0 2px 8px #28221b10;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-selection-menu);
   filter: url(#face-selection-goo);
 }
 
 .ios-group-page .face-selection-goo-trigger {
   inset: 0;
+  border: 1px solid var(--color-primary-border);
   border-radius: 50%;
 }
 
 .ios-group-page .face-selection-goo-panel {
   inset: 0;
+  border: 0;
   border-radius: 22px;
 }
 
@@ -257,7 +258,7 @@
 
 .ios-group-page .face-selection-toggle:hover {
   border-color: var(--color-primary-border);
-  background: #fff9ed;
+  background: var(--color-primary-soft);
 }
 
 .ios-group-page .face-selection-toggle.is-open {
@@ -467,7 +468,7 @@
 }
 
 .ios-group-page .face-select-card[aria-pressed="true"] .face-cover {
-  filter: drop-shadow(0 0 4px var(--color-primary)) drop-shadow(0 9px 12px #28221b24);
+  filter: drop-shadow(0 0 4px var(--color-primary)) drop-shadow(0 9px 12px #1c1c1e24);
 }
 
 .ios-group-page .face-photo-sticker {
@@ -481,7 +482,7 @@
   border-radius: 999px;
   background: var(--color-amber-soft);
   color: var(--color-ink);
-  box-shadow: 0 3px 9px #28221b23;
+  box-shadow: 0 3px 9px #1c1c1e23;
   backdrop-filter: blur(10px);
   font-size: 12px;
   font-weight: 700;
@@ -503,7 +504,7 @@
   border-radius: 50%;
   background: #ffffffdf;
   color: transparent;
-  box-shadow: 0 2px 8px #28221b24;
+  box-shadow: 0 2px 8px #1c1c1e24;
   backdrop-filter: blur(10px);
   pointer-events: none;
 }
@@ -511,7 +512,7 @@
 .ios-group-page .face-select-indicator.is-selected {
   border-color: var(--color-primary);
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-surface);
 }
 
 .ios-group-page .face-select-indicator svg {
@@ -541,41 +542,55 @@
 
 .ios-group-page .group-panel-trigger {
   display: inline-flex;
-  min-height: 44px;
+  min-height: 48px;
   flex: 0 0 auto;
   align-items: center;
-  gap: 10px;
-  padding: 0 16px;
+  gap: 11px;
+  padding: 0 14px 0 10px;
   border: 1px solid var(--color-border);
-  border-radius: 16px;
-  background: #fff;
+  border-radius: 17px;
+  background: var(--color-surface);
   color: var(--color-ink);
   font-size: 14px;
   font-weight: 650;
-  box-shadow: 0 5px 16px #28221b08;
+  box-shadow: var(--shadow-group-trigger);
   transition:
     border-color 160ms ease,
     background-color 160ms ease,
+    box-shadow 160ms ease,
     transform 160ms ease;
 }
 
 .ios-group-page .group-panel-trigger:hover {
   border-color: var(--color-primary-border);
   background: var(--color-primary-soft);
+  box-shadow: var(--shadow-group-trigger-hover);
   transform: translateY(-1px);
+}
+
+.ios-group-page .group-panel-trigger:active {
+  transform: scale(0.98);
+}
+
+.ios-group-page .group-panel-trigger:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 3px;
 }
 
 .ios-group-page .group-panel-trigger-icon {
   display: grid;
-  width: 22px;
-  height: 22px;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
   place-items: center;
   color: var(--color-primary);
+  border-radius: 11px;
+  background: var(--color-primary-soft);
 }
 
 .ios-group-page .group-panel-trigger-icon svg {
-  width: 21px;
-  height: 21px;
+  width: 19px;
+  height: 19px;
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -602,7 +617,7 @@
   inset: 0;
   display: flex;
   justify-content: flex-end;
-  background: #28221ba8;
+  background: var(--color-scrim);
   backdrop-filter: blur(3px);
 }
 
@@ -614,13 +629,13 @@
   flex-direction: column;
   overflow-y: auto;
   padding: max(28px, env(safe-area-inset-top)) 26px max(28px, env(safe-area-inset-bottom));
-  border-left: 1px solid #0000000d;
+  border-left: 0;
   border-radius: 26px 0 0 26px;
-  background: var(--color-photo-dropzone-surface);
+  background: var(--color-surface);
   color: var(--color-ink);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-synthesis: none;
-  box-shadow: -20px 0 60px #28221b30;
+  box-shadow: var(--shadow-group-drawer);
   overscroll-behavior: contain;
   -webkit-font-smoothing: antialiased;
 }
@@ -754,7 +769,7 @@
   place-items: center;
   border: 1px solid var(--color-border);
   border-radius: 14px;
-  background: #fff;
+  background: var(--color-surface);
   color: var(--color-ink);
 }
 
@@ -775,10 +790,10 @@
   gap: 14px;
   margin-top: 22px;
   padding: 18px;
-  border: 1px solid var(--color-border);
+  border: 0;
   border-radius: 20px;
-  background: #fff;
-  box-shadow: 0 6px 20px #28221b08;
+  background: var(--color-group-card-fill);
+  box-shadow: var(--shadow-group-card);
 }
 
 .group-drawer-panel .group-drawer-invite-copy h3 {
@@ -831,10 +846,10 @@
 .group-drawer-panel .member-list {
   margin: 0;
   overflow: hidden;
-  border: 1px solid var(--color-border);
+  border: 0;
   border-radius: 18px;
-  background: #fff;
-  box-shadow: 0 5px 18px #28221b06;
+  background: var(--color-group-card-fill);
+  box-shadow: var(--shadow-group-card);
 }
 
 .group-drawer-panel .member-list li {
@@ -843,7 +858,7 @@
 }
 
 .group-drawer-panel .member-list li + li {
-  border-top: 1px solid var(--color-border);
+  border-top: 1px solid var(--color-group-separator);
 }
 
 .group-drawer-panel .group-drawer-danger-zone {
@@ -956,7 +971,7 @@
   padding: 0 10px;
   border: 1px solid var(--color-danger-border);
   border-radius: 9px;
-  background: #fff;
+  background: var(--color-surface);
   color: var(--color-danger);
   font-weight: 700;
 }
@@ -971,7 +986,7 @@
 .ios-group-page .upload-queue {
   border-color: #0000000d;
   border-radius: 20px;
-  box-shadow: 0 6px 24px #28221b06;
+  box-shadow: 0 6px 24px #1c1c1e06;
 }
 
 .ios-group-page .upload-queue-item {
@@ -1004,7 +1019,7 @@
   height: 100%;
   border-color: #0000000d;
   border-radius: 22px;
-  box-shadow: 0 6px 22px #28221b06;
+  box-shadow: 0 6px 22px #1c1c1e06;
   transition:
     border-color 180ms ease,
     box-shadow 180ms ease;
@@ -1012,7 +1027,7 @@
 
 .ios-group-page .collection-card:hover {
   border-color: var(--color-primary-border);
-  box-shadow: 0 14px 32px #28221b12;
+  box-shadow: 0 14px 32px #1c1c1e12;
   transform: none;
 }
 
@@ -1055,7 +1070,7 @@
 
 .ios-group-page .collection-badge {
   border-radius: 999px;
-  background: #28221bcc;
+  background: #1c1c1ecc;
   backdrop-filter: blur(10px);
 }
 
@@ -1082,7 +1097,7 @@
 .ios-group-page .gallery-error {
   border: 1px solid #0000000d;
   border-radius: 26px;
-  box-shadow: 0 8px 28px #28221b06;
+  box-shadow: 0 8px 28px #1c1c1e06;
 }
 
 .ios-group-page .processing-error {
@@ -1226,17 +1241,16 @@
 
   .ios-group-page .group-panel-trigger {
     width: auto;
-    min-height: 44px;
+    min-height: 48px;
     justify-content: flex-start;
-    padding: 0 12px;
+    padding: 0 13px 0 9px;
   }
 
   .group-drawer-panel {
-    width: calc(100% - 72px);
+    width: calc(100% - 14px);
     padding-right: 20px;
     padding-left: 20px;
-    border-left: 1px solid #0000000d;
-    border-radius: 22px 0 0 22px;
+    border-radius: 24px 0 0 24px;
   }
 }
 
@@ -1248,7 +1262,7 @@
 
   .ios-group-page .face-selection-menu-item {
     gap: 8px;
-    min-height: 40px;
+    min-height: 44px;
     padding-inline: 8px;
     font-size: 12px;
     letter-spacing: -0.01em;
@@ -1262,7 +1276,7 @@
 
   .ios-group-page .face-selection-menu-count {
     padding: 3px 8px 6px;
-    font-size: 9px;
+    font-size: 11px;
   }
 
   .ios-group-page .face-section-heading-row {

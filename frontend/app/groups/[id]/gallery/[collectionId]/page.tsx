@@ -272,7 +272,7 @@ export default function CollectionGalleryPage() {
           </div>
         ) : error ? (
           <motion.div
-            className="ios-gallery-state mx-auto mt-12 max-w-[520px] rounded-[28px] border border-black/[0.05] bg-white px-6 py-10 text-center shadow-[0_10px_35px_rgba(23,25,35,0.025)] sm:px-10 sm:py-12"
+            className="ios-gallery-state mx-auto mt-12 max-w-[520px] rounded-[28px] border border-[var(--color-border)] bg-white px-6 py-10 text-center shadow-[var(--shadow-elevation-1)] sm:px-10 sm:py-12"
             role="alert"
             initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
@@ -299,7 +299,7 @@ export default function CollectionGalleryPage() {
           </motion.div>
         ) : photos.length === 0 ? (
           <motion.div
-            className="ios-gallery-state mx-auto mt-12 max-w-[520px] rounded-[28px] border border-black/[0.05] bg-white px-6 py-10 text-center shadow-[0_10px_35px_rgba(23,25,35,0.025)] sm:px-10 sm:py-12"
+            className="ios-gallery-state mx-auto mt-12 max-w-[520px] rounded-[28px] border border-[var(--color-border)] bg-white px-6 py-10 text-center shadow-[var(--shadow-elevation-1)] sm:px-10 sm:py-12"
             initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
           >
@@ -346,7 +346,7 @@ export default function CollectionGalleryPage() {
               });
               return (
                 <motion.button
-                  className="ios-photo-tile group relative block aspect-square w-full overflow-hidden rounded-[18px] bg-[var(--color-surface-raised)] text-left shadow-[0_3px_13px_rgba(23,25,35,0.055)] outline-none focus-visible:ring-4 focus-visible:ring-[var(--color-primary)]/35 sm:rounded-[22px]"
+                  className="ios-photo-tile group relative block aspect-square w-full overflow-hidden rounded-[18px] bg-[var(--color-surface-raised)] text-left shadow-[var(--shadow-elevation-2)] outline-none focus-visible:ring-4 focus-visible:ring-[var(--color-primary)]/35 sm:rounded-[22px]"
                   key={photo.id}
                   type="button"
                   onClick={() => {
@@ -380,7 +380,7 @@ export default function CollectionGalleryPage() {
       <AnimatePresence>
         {activePhoto && (
           <motion.div
-            className="ios-lightbox-backdrop fixed inset-0 z-30 grid place-items-center bg-[#28221b]/95 p-3 backdrop-blur-md sm:p-6"
+            className="ios-lightbox-backdrop fixed inset-0 z-30 grid place-items-center bg-[var(--color-ink)]/95 p-3 backdrop-blur-md sm:p-6"
             onMouseDown={() => setActivePhoto(null)}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -438,7 +438,7 @@ export default function CollectionGalleryPage() {
                   {isOwner && (
                     <button
                       ref={deleteButtonRef}
-                      className="ios-lightbox-button min-h-11 rounded-full border border-[var(--color-danger-border)]/35 bg-[var(--color-danger)] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#972f3b] disabled:opacity-50"
+                      className="ios-lightbox-button min-h-11 rounded-full border border-[var(--color-danger-border)]/35 bg-[var(--color-danger)] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--color-danger-pressed)] disabled:opacity-50"
                       type="button"
                       disabled={downloading || deleting}
                       aria-busy={deleting}
@@ -462,8 +462,8 @@ export default function CollectionGalleryPage() {
                   </button>
                 </div>
               </div>
-              {downloadError && <p className="ios-lightbox-error mt-3 rounded-xl border border-[var(--color-danger-border)]/20 bg-[#b34249] px-4 py-2.5 text-sm text-white" role="alert">{downloadError}</p>}
-              {deleteError && <p className="ios-lightbox-error mt-3 rounded-xl border border-[var(--color-danger-border)]/20 bg-[#b34249] px-4 py-2.5 text-sm text-white" role="alert">{deleteError}</p>}
+              {downloadError && <p className="ios-lightbox-error mt-3 rounded-xl border border-[var(--color-danger-border)]/20 bg-[var(--color-danger)] px-4 py-2.5 text-sm text-white" role="alert">{downloadError}</p>}
+              {deleteError && <p className="ios-lightbox-error mt-3 rounded-xl border border-[var(--color-danger-border)]/20 bg-[var(--color-danger)] px-4 py-2.5 text-sm text-white" role="alert">{deleteError}</p>}
               <img
                 className="ios-lightbox-image mx-auto block max-h-[calc(100dvh-100px)] max-w-full rounded-[14px] object-contain sm:max-h-[calc(100dvh-112px)] sm:rounded-[18px]"
                 src={activePhoto.preview_url}

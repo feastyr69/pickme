@@ -169,7 +169,7 @@ export default function GroupsPage() {
         </motion.div>
 
         <motion.form
-          className="ios-create-card mt-9 rounded-[26px] border border-[#e7dfd2] bg-white p-5 shadow-[0_10px_35px_rgba(40,34,27,0.055)] sm:mt-11 sm:flex sm:items-end sm:gap-5 sm:p-6"
+          className="ios-create-card mt-9 rounded-[26px] border border-[var(--color-border)] bg-white p-5 shadow-[var(--shadow-elevation-1)] sm:mt-11 sm:flex sm:items-end sm:gap-5 sm:p-6"
           onSubmit={createGroup}
           initial={shouldReduceMotion ? false : { opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
@@ -195,7 +195,7 @@ export default function GroupsPage() {
             />
           </div>
           <motion.button
-            className="ios-primary-button mt-3 inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-[16px] bg-[var(--color-primary)] px-5 text-[15px] font-semibold text-white shadow-[0_6px_16px_rgba(137,101,23,0.16)] transition-colors hover:bg-[var(--color-primary-pressed)] disabled:cursor-wait disabled:opacity-65 sm:mt-0 sm:w-auto"
+            className="ios-primary-button mt-3 inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-[16px] bg-[var(--color-primary)] px-5 text-[15px] font-semibold text-white shadow-[0_6px_16px_var(--color-primary-shadow)] transition-colors hover:bg-[var(--color-primary-pressed)] disabled:cursor-wait disabled:opacity-65 sm:mt-0 sm:w-auto"
             type="submit"
             disabled={creating || !token}
             aria-busy={creating}
@@ -227,7 +227,7 @@ export default function GroupsPage() {
           >
             {[0, 1, 2].map((item) => (
               <div
-                className="min-h-[196px] rounded-[24px] border border-[#e7dfd2] bg-white p-5 shadow-[0_8px_26px_rgba(40,34,27,0.045)] sm:p-6"
+                className="min-h-[196px] rounded-[24px] border border-[var(--color-border)] bg-white p-5 shadow-[var(--shadow-elevation-2)] sm:p-6"
                 key={item}
                 aria-hidden="true"
               >
@@ -240,7 +240,7 @@ export default function GroupsPage() {
           </div>
         ) : groups.length === 0 ? (
           <motion.div
-            className="ios-empty-state mx-auto mt-10 max-w-[470px] rounded-[28px] border border-[#e7dfd2] bg-white px-6 py-10 text-center shadow-[0_10px_35px_rgba(40,34,27,0.045)] sm:mt-12 sm:px-12 sm:py-14"
+            className="ios-empty-state mx-auto mt-10 max-w-[470px] rounded-[28px] border border-[var(--color-border)] bg-white px-6 py-10 text-center shadow-[var(--shadow-elevation-1)] sm:mt-12 sm:px-12 sm:py-14"
             initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: shouldReduceMotion ? 0 : 0.38 }}
@@ -277,7 +277,7 @@ export default function GroupsPage() {
                 whileHover={shouldReduceMotion ? undefined : { y: -3 }}
               >
                 <Link
-                  className="ios-group-card group block min-h-[196px] rounded-[24px] border border-[#e7dfd2] bg-white p-5 shadow-[0_8px_26px_rgba(40,34,27,0.045)] transition-[border-color,box-shadow] hover:border-[var(--color-primary-border)] hover:shadow-[0_14px_36px_rgba(23,25,35,0.07)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--color-primary)] sm:p-6"
+                  className="ios-group-card group block min-h-[196px] rounded-[24px] border border-[var(--color-border)] bg-white p-5 shadow-[var(--shadow-elevation-2)] transition-[border-color,box-shadow] hover:border-[var(--color-primary-border)] hover:shadow-[var(--shadow-elevation-hover)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--color-primary)] sm:p-6"
                   href={`/groups/${encodeURIComponent(group.id)}`}
                 >
                   <span className="grid size-[46px] place-items-center rounded-[16px] bg-[var(--color-primary-soft)] text-[var(--color-primary)] transition-colors group-hover:bg-[var(--color-primary-soft-hover)]">
