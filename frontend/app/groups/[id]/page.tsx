@@ -1089,6 +1089,10 @@ export default function GroupGalleryPage() {
                                     id="group-drawer-title"
                                     autoFocus
                                     aria-label="Group name"
+                                    autoComplete="off"
+                                    autoCorrect="off"
+                                    autoCapitalize="off"
+                                    spellCheck={false}
                                     value={groupNameDraft}
                                     size={Math.max(1, groupNameDraft.length)}
                                     maxLength={120}
@@ -1101,7 +1105,7 @@ export default function GroupGalleryPage() {
                                 </form>
                               ) : <h2 id="group-drawer-title">{group.name}</h2>}
                               {group.is_owner && !editingGroupName && <button className="group-name-edit-button" type="button" aria-label="Rename group" title="Rename group" onClick={() => { setGroupNameDraft(group.name); setGroupNameError(""); setEditingGroupName(true); }}>
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20Z" /></svg>
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" /><path d="m15 5 4 4" /></svg>
                               </button>}
                             </div>
                             {groupNameError && <p className="group-name-error" role="alert">{groupNameError}</p>}

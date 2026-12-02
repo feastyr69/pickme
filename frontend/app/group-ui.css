@@ -672,7 +672,7 @@
   display: flex;
   flex: 0 1 auto;
   max-width: 100%;
-  margin-block: 0.83em;
+  margin-block: 1.36em;
   margin-inline: 0;
   padding: 0;
   border: 0;
@@ -680,19 +680,19 @@
 
 .group-drawer-panel .group-name-edit-button {
   display: grid;
-  width: 40px;
-  height: 40px;
-  flex: 0 0 40px;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
   place-items: center;
-  border: 1px solid #e1e8e3;
-  border-radius: 13px;
-  background: #fff;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
   color: #326d4e;
-  transition: background-color 150ms ease, transform 150ms ease;
+  transition: color 150ms ease, transform 150ms ease;
 }
 
 .group-drawer-panel .group-name-edit-button:hover:not(:disabled) {
-  background: #edf6f0;
+  color: #194c32;
 }
 
 .group-drawer-panel .group-name-edit-button:active:not(:disabled) {
