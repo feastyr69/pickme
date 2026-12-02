@@ -674,7 +674,7 @@
 
 .ios-group-page .face-selection-outline {
   position: absolute;
-  inset: -8px;
+  inset: -6px;
   z-index: 0;
   display: block;
   filter: drop-shadow(0 5px 10px var(--color-selection-brand-glow));
@@ -695,7 +695,7 @@
 }
 
 .ios-group-page .face-selection-outline::after {
-  inset: 4px;
+  inset: 2px;
   background: var(--color-canvas);
 }
 

@@ -1559,7 +1559,7 @@ export default function GroupGalleryPage() {
                 },
               }}
             >
-              {overview.face_groups.map((face) => {
+              {overview.face_groups.map((face, faceIndex) => {
                 const [width = 0, height = 0] = previewDimensions[face.id] ?? [];
                 const imageStyle = getFaceCoverStyle(face.bbox, width, height);
                 const selected = selectedFaceGroupSet.has(face.id);
@@ -1598,9 +1598,11 @@ export default function GroupGalleryPage() {
                         style={imageStyle}
                       />
                     </div>
-                    <span className="face-photo-sticker" aria-hidden="true">
-                      {face.photo_count} {face.photo_count === 1 ? "photo" : "photos"}
-                    </span>
+                    {!faceGroupSelectionMode && (
+                      <span className="face-photo-sticker" aria-hidden="true">
+                        {face.photo_count} {face.photo_count === 1 ? "photo" : "photos"}
+                      </span>
+                    )}
                   </div>
                 );
                 return (
@@ -1640,7 +1642,25 @@ export default function GroupGalleryPage() {
                           }
                     }
                   >
-                    <div className="face-group-select-motion">
+                    <motion.div
+                      className="face-group-select-motion"
+                      animate={{
+                        rotate: faceGroupSelectionMode && !shouldReduceMotion ? [-0.7, 0.7] : 0,
+                      }}
+                      transition={
+                        faceGroupSelectionMode && !shouldReduceMotion
+                          ? {
+                              rotate: {
+                                duration: 0.2,
+                                ease: "easeInOut",
+                                repeat: Infinity,
+                                repeatType: "mirror",
+                                delay: (faceIndex % 5) * 0.055,
+                              },
+                            }
+                          : { rotate: { type: "spring", stiffness: 420, damping: 30 } }
+                      }
+                    >
                       {faceGroupSelectionMode ? (
                         <button
                           className="face-collection-card face-select-card"
@@ -1660,7 +1680,7 @@ export default function GroupGalleryPage() {
                           {faceCardContent}
                         </Link>
                       )}
-                    </div>
+                    </motion.div>
                   </motion.div>
                 );
               })}
