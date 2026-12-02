@@ -1017,16 +1017,16 @@
 
 .ios-group-page .collection-cover {
   aspect-ratio: 1.12;
-  background: #fffdfa;
+  background: #e4d09c;
 }
 
 .ios-group-page .no-face-cover {
-  background: #fbefef;
+  background: #e6c5c5;
   color: #75484a;
 }
 
 .ios-group-page .unprocessed-cover {
-  background: #f8f1dd;
+  background: #e4d09c;
   color: #70551d;
 }
 
@@ -1035,6 +1035,7 @@
   aspect-ratio: 1;
   margin: 0;
   border-radius: 30%;
+  background: #e4d09c;
   filter: drop-shadow(0 9px 14px #28221b20);
   box-shadow: none;
 }
