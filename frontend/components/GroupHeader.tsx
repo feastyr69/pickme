@@ -33,7 +33,7 @@ export default function GroupHeader({ href, onSignOut }: GroupHeaderProps) {
         aria-busy={signingOut}
       >
         {signingOut ? (
-          <LoadingLabel>Signing out…</LoadingLabel>
+          <LoadingLabel>Fucking out…</LoadingLabel>
         ) : (
           <>
             <svg
@@ -45,7 +45,7 @@ export default function GroupHeader({ href, onSignOut }: GroupHeaderProps) {
               <path d="m10 17 5-5-5-5M15 12H3" />
               <path d="M13 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5" />
             </svg>
-            <span>Sign out</span>
+            <span>Fuck out</span>
           </>
         )}
       </button>
