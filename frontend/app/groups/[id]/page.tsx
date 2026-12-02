@@ -150,6 +150,7 @@ export default function GroupGalleryPage() {
   const [overview, setOverview] = useState<Overview>(emptyOverview);
   const [faceGroupSelectionMode, setFaceGroupSelectionMode] = useState(false);
   const [selectedFaceGroupIDs, setSelectedFaceGroupIDs] = useState<string[]>([]);
+  const [faceSelectionMenuOpen, setFaceSelectionMenuOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [uploads, setUploads] = useState<UploadItem[]>([]);
@@ -167,6 +168,7 @@ export default function GroupGalleryPage() {
   const [memberBusy, setMemberBusy] = useState("");
   const [previewDimensions, setPreviewDimensions] = useState<Record<string, [number, number]>>({});
   const groupPanelRef = useRef<HTMLElement>(null);
+  const faceSelectionControlsRef = useRef<HTMLDivElement>(null);
   const groupPanelCloseRef = useRef<HTMLButtonElement>(null);
   const groupPanelTriggerRef = useRef<HTMLButtonElement>(null);
   const uploadJobs = useRef<UploadItem[]>([]);
@@ -239,18 +241,29 @@ export default function GroupGalleryPage() {
   }, [overview.recluster_status]);
 
   useEffect(() => {
-    if (!faceGroupSelectionMode) return;
+    if (!faceGroupSelectionMode && !faceSelectionMenuOpen) return;
 
     function handleSelectionKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape" || groupPanelOpen) return;
       event.preventDefault();
+      setFaceSelectionMenuOpen(false);
       setFaceGroupSelectionMode(false);
       setSelectedFaceGroupIDs([]);
     }
 
+    function handleOutsidePointerDown(event: PointerEvent) {
+      if (!faceSelectionControlsRef.current?.contains(event.target as Node)) {
+        setFaceSelectionMenuOpen(false);
+      }
+    }
+
     window.addEventListener("keydown", handleSelectionKeyDown);
-    return () => window.removeEventListener("keydown", handleSelectionKeyDown);
-  }, [faceGroupSelectionMode, groupPanelOpen]);
+    document.addEventListener("pointerdown", handleOutsidePointerDown);
+    return () => {
+      window.removeEventListener("keydown", handleSelectionKeyDown);
+      document.removeEventListener("pointerdown", handleOutsidePointerDown);
+    };
+  }, [faceGroupSelectionMode, faceSelectionMenuOpen, groupPanelOpen]);
 
   useEffect(() => {
     if (!groupPanelOpen) return;
@@ -949,61 +962,6 @@ export default function GroupGalleryPage() {
                 <p className="photo-dropzone-meta">JPEG, PNG, or WebP · up to 10 MB each</p>
               </label>
 
-              {group?.is_owner && overview.face_groups.length > 0 && (
-                <div
-                  className="face-selection-controls"
-                  role="group"
-                  aria-label="Face group controls"
-                >
-                  <button
-                    className="face-selection-toggle"
-                    type="button"
-                    aria-pressed={faceGroupSelectionMode}
-                    aria-controls="face-group-collection"
-                    onClick={() => {
-                      if (faceGroupSelectionMode) {
-                        finishFaceGroupSelection();
-                      } else {
-                        setSelectedFaceGroupIDs([]);
-                        setFaceGroupSelectionMode(true);
-                      }
-                    }}
-                  >
-                    {faceGroupSelectionMode ? "Done" : "Select groups"}
-                  </button>
-                  {faceGroupSelectionMode && (
-                    <>
-                      <span className="face-selection-count" role="status" aria-live="polite">
-                        {selectedFaceGroupIDs.length} selected
-                      </span>
-                      {selectedFaceGroupIDs.length > 0 && (
-                        <div className="face-selection-actions">
-                          <button
-                            className={`face-selection-action face-selection-merge${selectedFaceGroupIDs.length > 1 ? " is-ready" : ""}`}
-                            type="button"
-                            disabled
-                            aria-label="Merge selected face groups (coming soon)"
-                            title="Coming soon"
-                          >
-                            Merge
-                          </button>
-                          <button
-                            className="face-selection-action face-selection-delete"
-                            type="button"
-                            disabled
-                            aria-label="Delete selected face groups (coming soon)"
-                            title="Coming soon"
-                          >
-                            Delete
-                          </button>
-                          <span className="face-selection-coming-soon">Coming soon</span>
-                        </div>
-                      )}
-                    </>
-                  )}
-                </div>
-              )}
-
               {uploads.length > 0 && (
                 <motion.ul
                   className="upload-queue"
@@ -1231,10 +1189,52 @@ export default function GroupGalleryPage() {
                 </motion.div>
               </motion.div>
             )}
-            <h2 className="collection-section-heading" aria-live="polite">
-              {overview.face_groups.length} {overview.face_groups.length === 1 ? "face" : "faces"}{" "}
-              found
-            </h2>
+            <div className="face-section-heading-row">
+              <h2 className="collection-section-heading" aria-live="polite">
+                {overview.face_groups.length} {overview.face_groups.length === 1 ? "face" : "faces"}{" "}
+                found
+              </h2>
+              {group?.is_owner && overview.face_groups.length > 0 && (
+                <div className="face-selection-controls" ref={faceSelectionControlsRef}>
+                  <button className={`face-selection-toggle${faceSelectionMenuOpen ? " is-open" : ""}`} type="button" aria-label="Face selection options" title="Selection options" aria-expanded={faceSelectionMenuOpen} aria-controls="face-selection-menu" onClick={() => setFaceSelectionMenuOpen((open) => !open)}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /><circle cx="8" cy="7" r="1" fill="currentColor" /><circle cx="16" cy="12" r="1" fill="currentColor" /><circle cx="10" cy="17" r="1" fill="currentColor" /></svg>
+                  </button>
+                  <AnimatePresence>
+                    {faceSelectionMenuOpen && (
+                      <motion.div
+                        id="face-selection-menu"
+                        className="face-selection-menu"
+                        role="group"
+                        aria-label="Face selection actions"
+                        initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.84, y: -8 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92, y: -4 }}
+                        transition={shouldReduceMotion ? { duration: 0.12 } : { type: "spring", stiffness: 440, damping: 28, mass: 0.75 }}
+                      >
+                        <div className="face-selection-menu-heading">
+                          <span>Face selection</span>
+                          <span className="face-selection-menu-count" role="status" aria-live="polite">{selectedFaceGroupIDs.length} selected</span>
+                        </div>
+                        <button className="face-selection-menu-item" type="button" onClick={() => { setFaceGroupSelectionMode(true); setSelectedFaceGroupIDs(overview.face_groups.map((face) => face.id)); setFaceSelectionMenuOpen(false); }}>
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 9.5 17 19 7" /></svg><span>Select all</span>
+                        </button>
+                        <button className="face-selection-menu-item" type="button" disabled={selectedFaceGroupIDs.length === 0} onClick={() => { setFaceGroupSelectionMode(true); setSelectedFaceGroupIDs([]); }}>
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M8 7V5h8v2m-9 0 1 13h8l1-13" /></svg><span>Clear selection</span>
+                        </button>
+                        <div className="face-selection-menu-divider" />
+                        <button className="face-selection-menu-item" type="button" disabled title="Coming soon">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h4a5 5 0 0 1 5 5v5M17 17h-4a5 5 0 0 1-5-5V7" /></svg><span>Merge</span><span className="face-selection-menu-hint">Soon</span>
+                        </button>
+                        <button className="face-selection-menu-item is-destructive" type="button" disabled title="Coming soon">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg><span>Delete</span><span className="face-selection-menu-hint">Soon</span>
+                        </button>
+                        {faceGroupSelectionMode && <button className="face-selection-menu-done" type="button" onClick={() => { finishFaceGroupSelection(); setFaceSelectionMenuOpen(false); }}>Done</button>}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )}
+            </div>
             <motion.div
               className="collection-grid ios-collection-grid"
               id="face-group-collection"
