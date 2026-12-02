@@ -14,6 +14,7 @@ import { useParams, useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import GroupHeader from "../../../components/GroupHeader";
+import GroupPickerDrawer from "../../../components/GroupPickerDrawer";
 import { LoadingLabel, Skeleton } from "../../../components/Loading";
 import { supabase } from "../../../lib/supabase";
 import { uploadPhoto } from "../../../lib/uploadPhoto";
@@ -885,7 +886,7 @@ export default function GroupGalleryPage() {
 
   return (
     <main className="groups-shell ios-group-page">
-      <GroupHeader href="/groups" onSignOut={signOut} />
+      <GroupHeader href={`/groups?current=${encodeURIComponent(groupId)}`} onSignOut={signOut} />
       <motion.section
         className="gallery-content"
         aria-labelledby="gallery-title"
@@ -894,9 +895,7 @@ export default function GroupGalleryPage() {
         transition={{ duration: shouldReduceMotion ? 0 : 0.34, ease: [0.22, 1, 0.36, 1] }}
       >
         <div className="group-page-navigation">
-          <Link className="back-link" href="/groups">
-            <span aria-hidden="true">←</span> All groups
-          </Link>
+          <GroupPickerDrawer currentGroupID={group?.id} />
           {group && (
             <button
               ref={groupPanelTriggerRef}

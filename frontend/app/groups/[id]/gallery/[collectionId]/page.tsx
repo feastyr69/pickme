@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import GroupHeader from "../../../../../components/GroupHeader";
+import GroupPickerDrawer from "../../../../../components/GroupPickerDrawer";
 import { LoadingLabel, Skeleton } from "../../../../../components/Loading";
 import { supabase } from "../../../../../lib/supabase";
 
@@ -184,33 +185,36 @@ export default function CollectionGalleryPage() {
 
   return (
     <main className="ios-gallery-page min-h-screen bg-[var(--color-canvas)] text-[var(--color-ink)]">
-      <GroupHeader href="/groups" onSignOut={signOut} />
+      <GroupHeader href={`/groups?current=${encodeURIComponent(groupId)}`} onSignOut={signOut} />
       <section
         className="ios-gallery-content mx-auto w-full max-w-[1240px] px-5 pb-20 pt-7 sm:px-8 sm:pt-10 lg:px-12"
         aria-labelledby="gallery-title"
       >
-        <Link
-          className="ios-back-link inline-flex min-h-11 items-center gap-2 rounded-full pr-3 text-[14px] font-semibold text-[var(--color-muted)] transition-colors hover:text-[var(--color-primary-pressed)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
-          href={`/groups/${encodeURIComponent(groupId)}`}
-        >
-          <span
-            className="grid size-8 place-items-center rounded-full bg-white text-[var(--color-muted)] shadow-sm"
-            aria-hidden="true"
+        <div className="collection-navigation">
+          <Link
+            className="ios-back-link inline-flex min-h-11 items-center gap-2 rounded-full pr-3 text-[14px] font-semibold text-[var(--color-muted)] transition-colors hover:text-[var(--color-primary-pressed)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
+            href={`/groups/${encodeURIComponent(groupId)}`}
           >
-            <svg
-              className="size-[17px]"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.7"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+            <span
+              className="grid size-8 place-items-center rounded-full bg-white text-[var(--color-muted)] shadow-sm"
+              aria-hidden="true"
             >
-              <path d="M16 10H4m6 6-6-6 6-6" />
-            </svg>
-          </span>
-          Back to group
-        </Link>
+              <svg
+                className="size-[17px]"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M16 10H4m6 6-6-6 6-6" />
+              </svg>
+            </span>
+            Back to group
+          </Link>
+          <GroupPickerDrawer currentGroupID={groupId} />
+        </div>
         <motion.div
           className="ios-gallery-heading mb-7 mt-8 flex flex-col justify-between gap-5 sm:mb-9 sm:mt-10 sm:flex-row sm:items-end"
           initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
