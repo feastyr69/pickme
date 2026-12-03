@@ -463,7 +463,7 @@ export default function CollectionGalleryPage() {
               <div className="ios-lightbox-actions flex w-full shrink-0 items-center justify-center gap-2">
                   <button
                     ref={downloadButtonRef}
-                    className="ios-lightbox-button inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/[0.07] px-3 text-[12px] font-medium text-white/90 backdrop-blur-xl transition-colors hover:border-white/25 hover:bg-white/[0.13] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-50 sm:min-h-10 sm:px-3.5"
+                    className="ios-lightbox-action"
                     type="button"
                     disabled={downloading || deleting}
                     aria-busy={downloading}
@@ -493,7 +493,7 @@ export default function CollectionGalleryPage() {
                   {isOwner && (
                     <button
                       ref={deleteButtonRef}
-                      className="ios-lightbox-button inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-red-300/25 bg-white/[0.05] px-3 text-[12px] font-medium text-red-100 transition-colors hover:border-red-200/45 hover:bg-red-400/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-200 disabled:opacity-50 sm:min-h-10 sm:px-3.5"
+                      className="ios-lightbox-action is-destructive"
                       type="button"
                       disabled={downloading || deleting}
                       aria-busy={deleting}
@@ -511,7 +511,7 @@ export default function CollectionGalleryPage() {
                   )}
                   <button
                     ref={closeButtonRef}
-                    className="ios-lightbox-close inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/[0.07] px-3 text-white/90 backdrop-blur-xl transition-colors hover:border-white/25 hover:bg-white/[0.13] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-50 sm:min-h-10"
+                    className="ios-lightbox-action"
                     type="button"
                     aria-label="Close photo preview"
                     disabled={deleting}
