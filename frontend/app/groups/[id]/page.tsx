@@ -193,6 +193,9 @@ export default function GroupGalleryPage() {
     setShowInviteLink(false);
   }, [groupPanelOpen, inviteBusy]);
   const [memberBusy, setMemberBusy] = useState("");
+  const [memberMenuID, setMemberMenuID] = useState("");
+  const memberMenuRef = useRef<HTMLDivElement>(null);
+  const [memberMenuBelow, setMemberMenuBelow] = useState(false);
   const [previewDimensions, setPreviewDimensions] = useState<Record<string, [number, number]>>({});
   const groupPanelRef = useRef<HTMLElement>(null);
   const faceSelectionControlsRef = useRef<HTMLDivElement>(null);
@@ -415,6 +418,12 @@ export default function GroupGalleryPage() {
       if (event.key === "Escape") {
         if (document.getElementById("group-delete-confirmation")) return;
         event.preventDefault();
+        if (memberMenuRef.current) {
+          memberMenuRef.current.querySelector("button")?.focus({ preventScroll: true });
+          setMemberMenuID("");
+          return;
+        }
+        setMemberMenuID("");
         setGroupPanelOpen(false);
         return;
       }
@@ -1008,6 +1017,34 @@ export default function GroupGalleryPage() {
     }
   }
 
+  useEffect(() => {
+    if (!groupPanelOpen || !memberMenuID) return;
+
+    function dismissOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !memberMenuRef.current?.contains(event.target)) {
+        setMemberMenuID("");
+      }
+    }
+
+    const drawer = groupPanelRef.current;
+    function dismissOnLayoutChange() {
+      const actions = memberMenuRef.current;
+      if (actions?.contains(document.activeElement)) {
+        actions.querySelector("button")?.focus({ preventScroll: true });
+      }
+      setMemberMenuID("");
+    }
+
+    document.addEventListener("pointerdown", dismissOutside);
+    drawer?.addEventListener("scroll", dismissOnLayoutChange);
+    window.addEventListener("resize", dismissOnLayoutChange);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      drawer?.removeEventListener("scroll", dismissOnLayoutChange);
+      window.removeEventListener("resize", dismissOnLayoutChange);
+    };
+  }, [groupPanelOpen, memberMenuID]);
+
   async function removeMember(member: GroupMember) {
     if (!window.confirm(`Remove ${member.display_name || "this member"} from the group?`)) return;
     setMemberBusy(member.user_id);
@@ -1276,7 +1313,10 @@ export default function GroupGalleryPage() {
                       exit={{ opacity: 0 }}
                       transition={{ duration: shouldReduceMotion ? 0 : 0.18 }}
                       onMouseDown={(event) => {
-                        if (event.target === event.currentTarget) setGroupPanelOpen(false);
+                        if (event.target === event.currentTarget) {
+                          setMemberMenuID("");
+                          setGroupPanelOpen(false);
+                        }
                       }}
                     >
                       <motion.aside
@@ -1334,7 +1374,10 @@ export default function GroupGalleryPage() {
                             className="group-drawer-close"
                             type="button"
                             aria-label="Close group details"
-                            onClick={() => setGroupPanelOpen(false)}
+                            onClick={() => {
+                              setMemberMenuID("");
+                              setGroupPanelOpen(false);
+                            }}
                           >
                             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
                               <path d="m6 6 12 12M18 6 6 18" />
@@ -1420,63 +1463,98 @@ export default function GroupGalleryPage() {
                                 </span>
                               </div>
                               {group.is_owner && !member.is_owner && (
-                                <motion.button
-                                  className="member-remove-button"
-                                  type="button"
-                                  aria-label={`Remove ${member.display_name || "member"} from group`}
-                                  title="Remove member"
-                                  disabled={memberBusy === member.user_id}
-                                  aria-busy={memberBusy === member.user_id}
-                                  onClick={() => void removeMember(member)}
-                                  whileTap={shouldReduceMotion ? undefined : { scale: 0.98 }}
+                                <div
+                                  className="member-actions"
+                                  ref={memberMenuID === member.user_id ? memberMenuRef : undefined}
                                 >
-                                  {memberBusy === member.user_id ? (
-                                    <LoadingLabel>Removing…</LoadingLabel>
-                                  ) : (
-                                    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                                      <path d="M10 17l5-5-5-5M15 12H3" />
-                                      <path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" />
+                                  <button
+                                    className="member-actions-trigger"
+                                    type="button"
+                                    aria-label={`Actions for ${member.display_name || "group member"}`}
+                                    aria-expanded={memberMenuID === member.user_id}
+                                    aria-controls={memberMenuID === member.user_id ? `member-actions-${member.user_id}` : undefined}
+                                    disabled={!!memberBusy}
+                                    aria-busy={memberBusy === member.user_id}
+                                    onClick={(event) => {
+                                      if (memberMenuID === member.user_id) {
+                                        setMemberMenuID("");
+                                        return;
+                                      }
+                                      const trigger = event.currentTarget.getBoundingClientRect();
+                                      const drawer = groupPanelRef.current?.getBoundingClientRect();
+                                      if (!drawer) return;
+                                      const spaceAbove = trigger.top - Math.max(0, drawer.top);
+                                      const spaceBelow = Math.min(window.innerHeight, drawer.bottom) - trigger.bottom;
+                                      // The panel is 58px tall with a 10px gap.
+                                      setMemberMenuBelow(spaceAbove < 68 && spaceBelow > spaceAbove);
+                                      setMemberMenuID(member.user_id);
+                                    }}
+                                  >
+                                    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                                      <path d="M4 6h16M4 12h16M4 18h16" />
                                     </svg>
+                                  </button>
+                                  {memberMenuID === member.user_id && (
+                                    <SelectionPanel
+                                      id={`member-actions-${member.user_id}`}
+                                      className={`face-selection-menu member-actions-panel${memberMenuBelow ? " opens-below" : ""}`}
+                                      label={`Actions for ${member.display_name || "group member"}`}
+                                      compact
+                                    >
+                                      <button
+                                        className="face-selection-menu-item is-destructive"
+                                        type="button"
+                                        onClick={() => {
+                                          memberMenuRef.current?.querySelector("button")?.focus();
+                                          setMemberMenuID("");
+                                          void removeMember(member);
+                                        }}
+                                      >
+                                        Kick
+                                      </button>
+                                    </SelectionPanel>
                                   )}
-                                </motion.button>
+                                </div>
                               )}
                             </li>
                           ))}
                         </ul>
 
                         {group.is_owner && (
-                          <div className="group-drawer-danger-zone">
-                            <div>
-                              <h3>Delete group</h3>
-                              <p>Delete this group and its photos permanently.</p>
-                            </div>
-                            <button
-                              ref={groupDeleteTriggerRef}
-                              className="group-drawer-delete-button"
-                              type="button"
-                              aria-label={deleting ? "Deleting group" : "Delete group and its photos"}
-                              title={deleting ? "Deleting group" : "Delete group"}
-                              disabled={deleting || uploading}
-                              aria-busy={deleting}
-                              onClick={() => {
-                                setDeleteError("");
-                                setGroupDeleteConfirmOpen(true);
-                              }}
-                            >
-                              {deleting ? (
-                                <Spinner />
-                              ) : (
-                                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                                  <path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6" />
-                                </svg>
+                          <footer className="group-drawer-footer">
+                            <div className="group-drawer-danger-zone">
+                              <div>
+                                <h3>Delete group</h3>
+                                <p>Delete this group and its photos permanently.</p>
+                              </div>
+                              <button
+                                ref={groupDeleteTriggerRef}
+                                className="group-drawer-delete-button"
+                                type="button"
+                                aria-label={deleting ? "Deleting group" : "Delete group and its photos"}
+                                title={deleting ? "Deleting group" : "Delete group"}
+                                disabled={deleting || uploading}
+                                aria-busy={deleting}
+                                onClick={() => {
+                                  setDeleteError("");
+                                  setGroupDeleteConfirmOpen(true);
+                                }}
+                              >
+                                {deleting ? (
+                                  <Spinner />
+                                ) : (
+                                  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6" />
+                                  </svg>
+                                )}
+                              </button>
+                              {deleteError && (
+                                <p className="error" role="alert">
+                                  {deleteError}
+                                </p>
                               )}
-                            </button>
-                            {deleteError && (
-                              <p className="error" role="alert">
-                                {deleteError}
-                              </p>
-                            )}
-                          </div>
+                            </div>
+                          </footer>
                         )}
                       </motion.aside>
                     </motion.div>
