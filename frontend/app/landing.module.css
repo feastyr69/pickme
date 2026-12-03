@@ -87,6 +87,11 @@
   object-position: center bottom;
 }
 
+.portrait[data-portrait="invite"] img {
+  object-fit: cover;
+  object-position: center top;
+}
+
 @media (max-width: 599px) {
   .page {
     display: flex;
@@ -133,7 +138,6 @@
   .hero h1 { animation-delay: 80ms; }
   .description { animation-delay: 160ms; }
   .portrait {
-    transform-origin: center bottom;
     animation: portrait-reveal 950ms cubic-bezier(0.22, 1, 0.36, 1) 240ms backwards;
   }
 }
@@ -144,6 +148,20 @@
 }
 
 @keyframes portrait-reveal {
-  from { opacity: 0; scale: 0.9; }
-  to { opacity: 1; scale: 1; }
+  from { opacity: 0; translate: 0 24px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+.hero h1 {
+  overflow-wrap: anywhere;
+}
+
+a.google {
+  text-decoration: none;
+}
+
+.accept {
+  border-color: #22251e;
+  background: #22251e;
+  color: white;
 }

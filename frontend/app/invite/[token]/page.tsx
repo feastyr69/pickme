@@ -3,7 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { LoadingLabel, Skeleton } from "../../../components/Loading";
+import GoogleSignIn from "../../../components/GoogleSignIn";
+import LandingShell from "../../../components/LandingShell";
+import styles from "../../landing.module.css";
+import { LoadingLabel } from "../../../components/Loading";
 import { supabase } from "../../../lib/supabase";
 
 type InviteDetails = { group_id: string; group_name: string; expires_at: string };
@@ -74,68 +77,46 @@ export default function InvitePage() {
     }
   }
 
-  const signInHref = `/?next=${encodeURIComponent(`/invite/${token}`)}`;
-
   return (
-    <main className="groups-shell">
-      <header className="topbar">
-        <Link className="brand" href="/groups" aria-label="pickME groups">
-          pick<span>ME</span>
-        </Link>
-      </header>
-      <section className="gallery-content invite-content" aria-labelledby="invite-title">
-        {loading ? (
-          <div
-            className="gallery-empty invite-loading-card"
-            role="status"
-            aria-label="Loading invitation"
-            aria-busy="true"
+    <LandingShell
+      titleId={loading ? undefined : "invite-title"}
+      portrait={loading ? "hidden" : details ? "invite" : "signin"}
+    >
+      {loading ? (
+        <p role="status"><LoadingLabel>Loading invitation…</LoadingLabel></p>
+      ) : error && !details ? (
+        <>
+          <h1 id="invite-title">Invitation unavailable</h1>
+          <p className={styles.description} role="alert">{error}</p>
+          <Link className={styles.google} href="/groups">Go to groups</Link>
+        </>
+      ) : !signedIn ? (
+        <>
+          <h1 id="invite-title">Sign in to join</h1>
+          <p className={styles.description}>
+            Continue with Google to accept your group invitation.
+          </p>
+          <GoogleSignIn returnTo={`/invite/${encodeURIComponent(token)}`} />
+        </>
+      ) : details ? (
+        <>
+          <h1 id="invite-title">Join {details.group_name}</h1>
+          <p className={styles.description}>
+            This invitation can be used by multiple people until{" "}
+            {new Date(details.expires_at).toLocaleString()}.
+          </p>
+          <button
+            className={`${styles.google} ${styles.accept}`}
+            type="button"
+            disabled={accepting}
+            aria-busy={accepting}
+            onClick={() => void acceptInvite()}
           >
-            <Skeleton className="mx-auto h-3 w-28 rounded-md" />
-            <Skeleton className="mx-auto mt-5 h-9 w-56 max-w-full rounded-lg" />
-            <Skeleton className="mx-auto mt-4 h-4 w-full max-w-[340px] rounded-md" />
-            <Skeleton className="mx-auto mt-2 h-4 w-4/5 max-w-[280px] rounded-md" />
-            <Skeleton className="mx-auto mt-7 h-12 w-48 rounded-[12px]" />
-          </div>
-        ) : error && !details ? (
-          <div className="gallery-error" role="alert">
-            <h1 id="invite-title">Invitation unavailable</h1>
-            <p>{error}</p>
-            <Link className="back-link" href="/groups">
-              Go to groups
-            </Link>
-          </div>
-        ) : !signedIn ? (
-          <div className="gallery-empty">
-            <p className="eyebrow">GROUP INVITATION</p>
-            <h1 id="invite-title">Sign in to join</h1>
-            <p>Sign in with your account, then return here to accept the invitation.</p>
-            <Link className="primary-button invite-sign-in" href={signInHref}>
-              Continue to sign in
-            </Link>
-          </div>
-        ) : details ? (
-          <div className="gallery-empty">
-            <p className="eyebrow">GROUP INVITATION</p>
-            <h1 id="invite-title">Join {details.group_name}</h1>
-            <p>
-              Anyone with this link can join until it expires on{" "}
-              {new Date(details.expires_at).toLocaleString()}. The link can be used by multiple
-              people.
-            </p>
-            {error && <p className="error" role="alert">{error}</p>}
-            <button
-              className="primary-button"
-              type="button"
-              disabled={accepting}
-              aria-busy={accepting}
-              onClick={() => void acceptInvite()}
-            >
-              {accepting ? <LoadingLabel>Joining group…</LoadingLabel> : "Accept invitation"}
-            </button>
-          </div>
-        ) : null}
-      </section>
-    </main>
+            {accepting ? <LoadingLabel>Joining group…</LoadingLabel> : "Accept invitation"}
+          </button>
+          {error && <p className={styles.error} role="alert">{error}</p>}
+        </>
+      ) : null}
+    </LandingShell>
   );
 }
