@@ -1071,6 +1071,8 @@ export default function GroupGalleryPage() {
 
   const totalPhotos = overview.photo_count;
   const processingCount = activePhotoIDs.size;
+  const facesProcessing =
+    processingCount > 0 || ["queued", "running"].includes(overview.recluster_status);
   const selectedFaceGroupSet = useMemo(() => new Set(selectedFaceGroupIDs), [selectedFaceGroupIDs]);
 
   function toggleFaceGroupSelection(faceGroupID: string) {
@@ -1753,9 +1755,16 @@ export default function GroupGalleryPage() {
               </motion.div>
             )}
             <div className="face-section-heading-row">
-              <h2 className="collection-section-heading" aria-live="polite">
-                {overview.face_groups.length} {overview.face_groups.length === 1 ? "face" : "faces"}{" "}
-                found
+              <h2 className="collection-section-heading face-count-heading" aria-live="polite">
+                <span>
+                  {overview.face_groups.length}{" "}
+                  {overview.face_groups.length === 1 ? "face" : "faces"} found
+                </span>
+                {facesProcessing && (
+                  <span className="face-count-loader" role="img" aria-label="Processing faces">
+                    <Spinner />
+                  </span>
+                )}
               </h2>
               {group?.is_owner && overview.face_groups.length > 0 && (
                 <div className="face-selection-controls" ref={faceSelectionControlsRef}>
@@ -1834,6 +1843,23 @@ export default function GroupGalleryPage() {
                 },
               }}
             >
+              {overview.face_groups.length === 0 && (facesProcessing || totalPhotos > 0) && (
+                <p className="face-results-empty" role="status">
+                  <svg
+                    className="face-results-icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="12" cy="12" r="8.5" />
+                    <path d="M9 10h.01M15 10h.01M9 14a4 4 0 0 0 6 0" />
+                  </svg>
+                  <span>{facesProcessing ? "Looking for faces…" : "No face groups found"}</span>
+                </p>
+              )}
               {overview.face_groups.map((face, faceIndex) => {
                 const [width = 0, height = 0] = previewDimensions[face.id] ?? [];
                 const imageStyle = getFaceCoverStyle(face.bbox, width, height);
@@ -2060,10 +2086,11 @@ export default function GroupGalleryPage() {
               </section>
             )}
             {overview.face_groups.length === 0 &&
+              totalPhotos === 0 &&
               overview.no_face_count === 0 &&
               overview.unprocessed_count === 0 &&
               overview.unsure_count === 0 &&
-              processingCount === 0 && (
+              !facesProcessing && (
                 <div className="gallery-empty">
                   <span className="empty-mark" aria-hidden="true">
                     ✳
