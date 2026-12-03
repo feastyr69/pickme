@@ -51,7 +51,7 @@ export default function CollectionGalleryPage() {
   const router = useRouter();
   const shouldReduceMotion = useReducedMotion();
   const [photos, setPhotos] = useState<Photo[]>([]);
-  const [title, setTitle] = useState("Photo collection");
+  const [title, setTitle] = useState("");
   const [facePreview, setFacePreview] = useState("");
   const [faceBounds, setFaceBounds] = useState<number[]>([]);
   const [faceDimensions, setFaceDimensions] = useState<[number, number]>([0, 0]);
@@ -265,15 +265,28 @@ export default function CollectionGalleryPage() {
           transition={{ duration: shouldReduceMotion ? 0 : 0.4, ease: [0.22, 1, 0.36, 1] }}
         >
           <div className="ios-gallery-heading-main">
-            <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.14em] text-[var(--color-muted)]">
-              Photo collection
-            </p>
+            {loading ? (
+              <Skeleton
+                className="mb-2 h-3 w-28 rounded-full"
+                aria-hidden="true"
+              />
+            ) : (
+              <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.14em] text-[var(--color-muted)]">
+                Photo collection
+              </p>
+            )}
             <div className="ios-gallery-title-row">
               <h1
                 id="gallery-title"
                 className="min-w-0 flex-1 break-words text-[clamp(2.15rem,6.4vw,3.7rem)] font-bold leading-[1.04] tracking-[-0.065em]"
               >
-                {title}
+                {loading ? (
+                  <Skeleton className="block h-[2.35rem] w-[min(68vw,22rem)] rounded-xl sm:h-[3.7rem]" />
+                ) : error ? (
+                  "Collection unavailable"
+                ) : (
+                  title
+                )}
               </h1>
               {facePreview && (
                 <span className="ios-gallery-face-blob" role="img" aria-label="Selected face">
@@ -379,11 +392,6 @@ export default function CollectionGalleryPage() {
             }}
           >
             {photos.map((photo) => {
-              const photoDate = new Date(photo.created_at).toLocaleDateString(undefined, {
-                month: "short",
-                day: "numeric",
-                year: "numeric",
-              });
               return (
                 <motion.button
                   className="ios-photo-tile group relative block aspect-square w-full overflow-hidden rounded-[18px] bg-[var(--color-surface-raised)] text-left shadow-[var(--shadow-elevation-2)] outline-none focus-visible:ring-4 focus-visible:ring-[var(--color-primary)]/35 sm:rounded-[22px]"
@@ -392,7 +400,7 @@ export default function CollectionGalleryPage() {
                   onClick={() => {
                     setActivePhoto(photo);
                   }}
-                  aria-label={`View photo added ${photoDate}`}
+                  aria-label="View photo"
                   variants={{
                     hidden: { opacity: 0, scale: shouldReduceMotion ? 1 : 0.97 },
                     show: { opacity: 1, scale: 1 },
@@ -404,13 +412,10 @@ export default function CollectionGalleryPage() {
                   <img
                     className="ios-photo-image absolute inset-0 size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.035]"
                     src={photo.thumb_url}
-                    alt={`Photo added ${photoDate}`}
+                    alt=""
                     loading="lazy"
                     decoding="async"
                   />
-                  <span className="ios-photo-date absolute inset-x-0 bottom-0 flex min-h-12 items-end bg-gradient-to-t from-black/55 to-transparent px-3 pb-2.5 pt-7 text-[12px] font-medium text-white opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-visible:opacity-100">
-                    {photoDate}
-                  </span>
                 </motion.button>
               );
             })}
