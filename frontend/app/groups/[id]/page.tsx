@@ -1319,6 +1319,8 @@ export default function GroupGalleryPage() {
                                 <motion.button
                                   className="member-remove-button"
                                   type="button"
+                                  aria-label={`Remove ${member.display_name || "member"} from group`}
+                                  title="Remove member"
                                   disabled={memberBusy === member.user_id}
                                   aria-busy={memberBusy === member.user_id}
                                   onClick={() => void removeMember(member)}
@@ -1327,7 +1329,10 @@ export default function GroupGalleryPage() {
                                   {memberBusy === member.user_id ? (
                                     <LoadingLabel>Removing…</LoadingLabel>
                                   ) : (
-                                    "Remove"
+                                    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                      <path d="M10 17l5-5-5-5M15 12H3" />
+                                      <path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" />
+                                    </svg>
                                   )}
                                 </motion.button>
                               )}
@@ -1344,6 +1349,8 @@ export default function GroupGalleryPage() {
                             <button
                               className="group-drawer-delete-button"
                               type="button"
+                              aria-label="Delete group and its photos"
+                              title="Delete group"
                               disabled={deleting || uploading}
                               aria-busy={deleting}
                               onClick={() => void deleteGroup()}
@@ -1351,7 +1358,9 @@ export default function GroupGalleryPage() {
                               {deleting ? (
                                 <LoadingLabel>Deleting group…</LoadingLabel>
                               ) : (
-                                "Delete group"
+                                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6" />
+                                </svg>
                               )}
                             </button>
                             {deleteError && (

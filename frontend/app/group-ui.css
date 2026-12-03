@@ -1312,7 +1312,7 @@
 
 .group-drawer-panel .member-list {
   display: grid;
-  gap: 10px;
+  gap: 7px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -1320,10 +1320,10 @@
 }
 
 .group-drawer-panel .member-list li {
-  min-height: 82px;
-  padding: 14px 14px;
+  min-height: 64px;
+  padding: 8px 10px;
   border: 1px solid color-mix(in srgb, var(--color-border) 72%, transparent);
-  border-radius: 17px;
+  border-radius: 14px;
   background: var(--color-group-card-fill);
   box-shadow: 0 3px 12px rgb(20 28 24 / 4%);
   transition:
@@ -1367,8 +1367,11 @@
 }
 
 .group-drawer-panel .group-drawer-delete-button {
+  display: grid;
+  width: 44px;
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0;
+  place-items: center;
   border: 1px solid var(--color-danger-border);
   border-radius: 12px;
   background: var(--color-danger-soft);
@@ -1378,6 +1381,12 @@
   transition:
     background-color 140ms ease,
     border-color 140ms ease;
+}
+
+.group-drawer-panel .group-drawer-delete-button svg,
+.group-drawer-panel .member-remove-button svg {
+  width: 19px;
+  height: 19px;
 }
 
 .group-drawer-panel .group-drawer-delete-button:hover:not(:disabled) {
@@ -1394,18 +1403,18 @@
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .group-drawer-panel .member-avatar {
   display: grid;
-  width: 50px;
-  height: 50px;
-  flex: 0 0 50px;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
   overflow: hidden;
   place-items: center;
   border: 1px solid var(--color-primary-border);
-  border-radius: 15px;
+  border-radius: 13px;
   background: var(--color-primary-soft);
   color: var(--color-primary);
   font-size: 14px;
@@ -1416,7 +1425,7 @@
   display: block;
   width: 100%;
   height: 100%;
-  border-radius: 14px;
+  border-radius: 12px;
   object-fit: cover;
 }
 
@@ -1463,9 +1472,12 @@
 }
 
 .group-drawer-panel .member-remove-button {
+  display: grid;
+  width: 44px;
   min-height: 44px;
   flex: 0 0 auto;
-  padding: 0 12px;
+  padding: 0;
+  place-items: center;
   border-radius: 12px;
 }
 
