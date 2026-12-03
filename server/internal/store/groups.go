@@ -253,8 +253,8 @@ func (s *GroupStore) GetOrCreateGroupInvitation(ctx context.Context, groupID, ow
 		SELECT g.id, g.owner_id, $3, $4, $5
 		FROM groups g
 		WHERE g.id = $1 AND g.owner_id = $2
-		RETURNING id, created_at, expires_at
-	`, groupID, ownerID, tokenHash, token, expiresAt).Scan(&invitation.ID, &invitation.CreatedAt, &invitation.ExpiresAt)
+		RETURNING id, created_at, expires_at, token
+	`, groupID, ownerID, tokenHash, token, expiresAt).Scan(&invitation.ID, &invitation.CreatedAt, &invitation.ExpiresAt, &invitation.Token)
 	if err != nil {
 		return nil, false, fmt.Errorf("create group invitation: %w", err)
 	}

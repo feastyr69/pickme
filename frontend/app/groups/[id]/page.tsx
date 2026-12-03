@@ -959,6 +959,9 @@ export default function GroupGalleryPage() {
     });
     if (!response.ok) throw new Error((await response.text()) || "Could not get an invite link.");
     const invitation = (await response.json()) as { token: string; expires_at: string };
+    if (typeof invitation.token !== "string" || !invitation.token.trim()) {
+      throw new Error("The server returned an empty invite link. Try again.");
+    }
     return {
       url: new URL(`/invite/${encodeURIComponent(invitation.token)}`, location.origin).href,
       expiresAt: Date.parse(invitation.expires_at),
