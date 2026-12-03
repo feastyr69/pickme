@@ -1880,6 +1880,17 @@
   color: var(--color-no-face-cover-ink);
 }
 
+.ios-group-page .collection-cover .missed-faces-cover-image {
+  object-fit: cover;
+  object-position: center;
+  transform: none;
+}
+
+.ios-group-page .collection-cover.missed-faces-cover {
+  border: 1px solid var(--color-primary-border);
+  background: var(--color-primary-soft-hover);
+}
+
 .ios-group-page .unprocessed-cover {
   background: var(--color-collection-cover);
   color: var(--color-unprocessed-cover-ink);

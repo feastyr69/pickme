@@ -1958,8 +1958,8 @@ export default function GroupGalleryPage() {
               {overview.unsure_count > 0 && (
                 <motion.div className="ios-collection-motion-wrap" key="possible-missed-faces">
                   <Link className="collection-card" href={`/groups/${encodeURIComponent(groupId)}/gallery/unsure`}>
-                    <div className="collection-cover unprocessed-cover">
-                      <span aria-hidden="true">?</span>
+                    <div className="collection-cover unprocessed-cover missed-faces-cover">
+                      <img className="missed-faces-cover-image" src="/idkman.png" alt="" loading="lazy" />
                       <span className="collection-badge">{overview.unsure_count}</span>
                     </div>
                     <div className="collection-card-copy">
