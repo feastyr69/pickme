@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import SelectionPanel from "../../../../../components/SelectionPanel";
 import GroupHeader from "../../../../../components/GroupHeader";
 import GroupPickerDrawer from "../../../../../components/GroupPickerDrawer";
 import { LoadingLabel, Skeleton } from "../../../../../components/Loading";
@@ -67,6 +68,7 @@ export default function CollectionGalleryPage() {
   const [selectionMenuOpen, setSelectionMenuOpen] = useState(false);
   const [selectedPhotoIDs, setSelectedPhotoIDs] = useState<Set<string>>(() => new Set());
   const selectionControlsRef = useRef<HTMLDivElement>(null);
+  const selectionToggleRef = useRef<HTMLButtonElement>(null);
   const downloadButtonRef = useRef<HTMLButtonElement>(null);
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -159,7 +161,10 @@ export default function CollectionGalleryPage() {
       }
     }
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") stopPhotoSelection();
+      if (event.key === "Escape") {
+        stopPhotoSelection();
+        selectionToggleRef.current?.focus();
+      }
     }
     document.addEventListener("mousedown", closeOnOutsideClick);
     window.addEventListener("keydown", closeOnEscape);
@@ -438,16 +443,8 @@ export default function CollectionGalleryPage() {
         </motion.div>
         {!loading && !error && photos.length > 0 && (
           <div className="ios-gallery-selection-controls" ref={selectionControlsRef}>
-            <svg className="ios-gallery-selection-filter" aria-hidden="true" focusable="false">
-              <defs>
-                <filter id="gallery-selection-goo">
-                  <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="blur" />
-                  <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -8" result="goo" />
-                  <feComposite in="SourceGraphic" in2="goo" operator="atop" />
-                </filter>
-              </defs>
-            </svg>
             <button
+              ref={selectionToggleRef}
               className={`ios-gallery-selection-toggle${selectionMenuOpen ? " is-open" : ""}`}
               type="button"
               aria-label={selectionMenuOpen ? "Close photo selection" : "Select photos"}
@@ -463,12 +460,6 @@ export default function CollectionGalleryPage() {
                 }
               }}
             >
-              <motion.span
-                className="ios-gallery-selection-toggle-surface"
-                layoutId="ios-gallery-selection-surface"
-                aria-hidden="true"
-                transition={{ layout: shouldReduceMotion ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 28, mass: 0.75 } }}
-              />
               <AnimatePresence mode="wait" initial={false}>
                 <motion.svg
                   key={selectionMenuOpen ? "close" : "select"}
@@ -489,22 +480,7 @@ export default function CollectionGalleryPage() {
             </button>
             <AnimatePresence>
               {selectionMenuOpen && (
-                <motion.div
-                  id="ios-gallery-selection-menu"
-                  className="ios-gallery-selection-menu"
-                  role="group"
-                  aria-label="Photo selection actions"
-                  initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.84, y: -8 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92, y: -4 }}
-                  transition={shouldReduceMotion ? { duration: 0.12 } : { type: "spring", stiffness: 440, damping: 28, mass: 0.75 }}
-                >
-                  <motion.span
-                    className="ios-gallery-selection-goo-panel"
-                    layoutId="ios-gallery-selection-surface"
-                    aria-hidden="true"
-                    transition={{ layout: shouldReduceMotion ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 28, mass: 0.75 } }}
-                  />
+                <SelectionPanel id="ios-gallery-selection-menu" className="ios-gallery-selection-menu" label="Photo selection actions">
                   <div className="ios-gallery-selection-menu-heading">
                     <span>Select photos</span>
                     <span>{selectedPhotos.length} selected</span>
@@ -533,7 +509,7 @@ export default function CollectionGalleryPage() {
                   )}
                   {downloadError && <p className="ios-gallery-selection-error" role="alert">{downloadError}</p>}
                   {deleteError && <p className="ios-gallery-selection-error" role="alert">{deleteError}</p>}
-                </motion.div>
+                </SelectionPanel>
               )}
             </AnimatePresence>
           </div>

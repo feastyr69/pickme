@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import SelectionPanel from "../../../components/SelectionPanel";
 import GroupHeader from "../../../components/GroupHeader";
 import GroupPickerDrawer from "../../../components/GroupPickerDrawer";
 import { LoadingLabel, Skeleton, Spinner } from "../../../components/Loading";
@@ -282,6 +283,7 @@ export default function GroupGalleryPage() {
     function handleSelectionKeyDown(event: KeyboardEvent) {
       if (faceClusterAction) return;
       if (event.key !== "Escape" || groupPanelOpen) return;
+      faceSelectionToggleRef.current?.focus();
       event.preventDefault();
       closeFaceSelectionMenu();
     }
@@ -1676,9 +1678,6 @@ export default function GroupGalleryPage() {
               </h2>
               {group?.is_owner && overview.face_groups.length > 0 && (
                 <div className="face-selection-controls" ref={faceSelectionControlsRef}>
-                  <svg className="face-selection-filter-defs" aria-hidden="true" focusable="false">
-                    <defs><filter id="face-selection-goo"><feGaussianBlur in="SourceGraphic" stdDeviation="5" result="blur" /><feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -8" result="goo" /><feComposite in="SourceGraphic" in2="goo" operator="atop" /></filter></defs>
-                  </svg>
                   <button ref={faceSelectionToggleRef} className={`face-selection-toggle${faceSelectionMenuOpen ? " is-open" : ""}`} type="button" aria-label={faceSelectionMenuOpen ? "Close face selection options" : "Open face selection options"} title={faceSelectionMenuOpen ? "Close" : "Selection options"} aria-expanded={faceSelectionMenuOpen} aria-controls="face-selection-menu" onClick={() => {
                     if (faceSelectionMenuOpen) closeFaceSelectionMenu();
                     else {
@@ -1699,25 +1698,20 @@ export default function GroupGalleryPage() {
                   </button>
                   <AnimatePresence>
                     {faceSelectionMenuOpen && (
-                      <motion.div
-                        id="face-selection-menu"
-                        className="face-selection-menu"
-                        role="group"
-                        aria-label="Face selection actions"
-                        initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.84, y: -8 }}
-                        animate={{ opacity: 1, scale: 1, y: 0 }}
-                        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92, y: -4 }}
-                        transition={shouldReduceMotion ? { duration: 0.12 } : { type: "spring", stiffness: 440, damping: 28, mass: 0.75 }}
-                      >
-                        <span className="face-selection-goo-panel" aria-hidden="true" />
+                      <SelectionPanel id="face-selection-menu" className="face-selection-menu" label="Face selection actions" compact>
+                        <div className="face-selection-menu-heading">
+                          <span>Select faces</span>
+                          <span role="status" aria-live="polite">{selectedFaceGroupIDs.length} selected</span>
+                        </div>
                         <button className="face-selection-menu-item" type="button" onClick={() => { setFaceGroupSelectionMode(true); setSelectedFaceGroupIDs(overview.face_groups.map((face) => face.id)); }}>
                           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 9.5 17 19 7" /></svg><span>Select all</span>
                         </button>
                         <button className="face-selection-menu-item" type="button" disabled={selectedFaceGroupIDs.length === 0} onClick={() => { setFaceGroupSelectionMode(true); setSelectedFaceGroupIDs([]); }}>
-                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M8 7V5h8v2m-9 0 1 13h8l1-13" /></svg><span>Clear selection</span>
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg><span>Clear</span>
                         </button>
+                        <div className="face-selection-menu-divider" aria-hidden="true" />
                         <button
-                          className="face-selection-menu-item face-selection-menu-group-start"
+                          className="face-selection-menu-item"
                           type="button"
                           disabled={selectedFaceGroupIDs.length < 2 || processingCount > 0}
                           title={processingCount > 0 ? "Wait for photo processing to finish" : undefined}
@@ -1725,7 +1719,6 @@ export default function GroupGalleryPage() {
                         >
                           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h4a5 5 0 0 1 5 5v5M17 17h-4a5 5 0 0 1-5-5V7" /></svg>
                           <span>Merge</span>
-                          {selectedFaceGroupIDs.length > 1 && <span className="face-selection-menu-hint">{selectedFaceGroupIDs.length}</span>}
                         </button>
                         <button
                           className="face-selection-menu-item is-destructive"
@@ -1736,10 +1729,8 @@ export default function GroupGalleryPage() {
                         >
                           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
                           <span>Remove</span>
-                          {selectedFaceGroupIDs.length > 0 && <span className="face-selection-menu-hint">{selectedFaceGroupIDs.length}</span>}
                         </button>
-                        <div className="face-selection-menu-count" role="status" aria-live="polite">{selectedFaceGroupIDs.length} selected</div>
-                      </motion.div>
+                      </SelectionPanel>
                     )}
                   </AnimatePresence>
                 </div>
