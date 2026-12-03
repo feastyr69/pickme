@@ -1225,12 +1225,20 @@
 
 .group-picker-create {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   margin-top: 20px;
   padding: 16px;
+  border: 1px solid var(--color-border);
   border-radius: 18px;
   background: var(--color-group-card-fill);
   box-shadow: var(--shadow-group-card);
+}
+
+.group-picker-create h2 {
+  margin: 0 0 4px;
+  font-size: 1.125rem;
+  letter-spacing: -0.025em;
 }
 
 .group-picker-create label {
@@ -1279,10 +1287,9 @@
   opacity: 0.65;
 }
 
-.group-picker-create button span {
-  font-size: 20px;
-  font-weight: 400;
-  line-height: 1;
+.group-picker-create .group-picker-error {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .group-picker-error {
@@ -1612,11 +1619,12 @@
 
 .group-drawer-panel .group-drawer-actions {
   display: grid;
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
   margin-top: 22px;
-  padding: 18px;
-  border: 0;
-  border-radius: 20px;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
   background: var(--color-group-card-fill);
   box-shadow: var(--shadow-group-card);
 }
@@ -1646,10 +1654,21 @@
   border-radius: 14px;
 }
 
-.group-drawer-panel .group-drawer-actions .primary-button span {
-  font-size: 20px;
-  font-weight: 400;
-  line-height: 1;
+.group-drawer-panel .group-drawer-invite-link {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-size: 16px;
+}
+
+.group-drawer-panel .group-drawer-actions :is(.membership-notice, .error) {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .group-drawer-panel .group-drawer-member-heading {
@@ -1678,8 +1697,10 @@
 }
 
 .group-drawer-panel .member-list li {
-  min-height: 64px;
-  padding: 8px 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 56px;
+  padding: 6px 10px;
   border: 1px solid color-mix(in srgb, var(--color-border) 72%, transparent);
   border-radius: 14px;
   background: var(--color-group-card-fill);
@@ -1701,9 +1722,11 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px 16px;
-  margin-top: auto;
-  padding: 22px 0 max(4px, env(safe-area-inset-bottom));
-  border-top: 1px solid var(--color-border);
+  margin-top: 22px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface-raised);
 }
 
 .group-drawer-panel .group-drawer-danger-zone h3 {
@@ -1722,6 +1745,7 @@
 
 .group-drawer-panel .group-drawer-danger-zone .error {
   grid-column: 1 / -1;
+  overflow-wrap: anywhere;
 }
 
 .group-drawer-panel .group-drawer-delete-button {

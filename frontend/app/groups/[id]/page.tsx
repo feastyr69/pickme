@@ -180,6 +180,17 @@ export default function GroupGalleryPage() {
   const [groupPanelOpen, setGroupPanelOpen] = useState(false);
   const [membershipError, setMembershipError] = useState("");
   const [inviteBusy, setInviteBusy] = useState(false);
+  const [inviteLink, setInviteLink] = useState<{ url: string; expiresAt: number; groupID: string } | null>(null);
+  const [inviteFeedback, setInviteFeedback] = useState("");
+  const [inviteError, setInviteError] = useState("");
+  const [showInviteLink, setShowInviteLink] = useState(false);
+
+  useEffect(() => {
+    if (groupPanelOpen || inviteBusy) return;
+    setInviteFeedback("");
+    setInviteError("");
+    setShowInviteLink(false);
+  }, [groupPanelOpen, inviteBusy]);
   const [memberBusy, setMemberBusy] = useState("");
   const [previewDimensions, setPreviewDimensions] = useState<Record<string, [number, number]>>({});
   const groupPanelRef = useRef<HTMLElement>(null);
@@ -933,28 +944,60 @@ export default function GroupGalleryPage() {
     setGroupNameError("");
   }
 
+  async function fetchInviteLink() {
+    if (!supabase) throw new Error("Supabase is not configured.");
+    const { data, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    const token = data.session?.access_token;
+    if (!token) throw new Error("Sign in before copying an invite link.");
+
+    const response = await fetch(`${api}/api/groups/${encodeURIComponent(groupId)}/invites`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!response.ok) throw new Error((await response.text()) || "Could not get an invite link.");
+    const invitation = (await response.json()) as { token: string; expires_at: string };
+    return {
+      url: new URL(`/invite/${encodeURIComponent(invitation.token)}`, location.origin).href,
+      expiresAt: Date.parse(invitation.expires_at),
+      groupID: groupId,
+    };
+  }
+
   async function copyCurrentInviteLink() {
+    if (inviteBusy) return;
     setInviteBusy(true);
-    setMembershipError("");
+    setInviteFeedback("");
+    setInviteError("");
+    setShowInviteLink(false);
+    const cached =
+      inviteLink?.groupID === groupId && inviteLink.expiresAt > Date.now() ? inviteLink : null;
+    const pendingLink = cached ? Promise.resolve(cached) : fetchInviteLink();
+
+    // Start the write during the click while the invite request is still pending.
+    let copied: Promise<boolean> = Promise.resolve(false);
     try {
-      if (!supabase) throw new Error("Supabase is not configured.");
-      const { data, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError) throw sessionError;
-      const token = data.session?.access_token;
-      if (!token) throw new Error("Sign in before copying an invite link.");
-      const response = await fetch(`${api}/api/groups/${encodeURIComponent(groupId)}/invites`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!response.ok) throw new Error((await response.text()) || "Could not get an invite link.");
-      const invitation = (await response.json()) as { token: string };
-      const link = new URL(`/invite/${encodeURIComponent(invitation.token)}`, location.origin).href;
-      await navigator.clipboard.writeText(link);
-      setMembershipError("Invite link copied.");
-    } catch (inviteFailure) {
-      setMembershipError(
-        inviteFailure instanceof Error ? inviteFailure.message : "Could not copy the invite link.",
-      );
+      if (cached && navigator.clipboard?.writeText) {
+        copied = navigator.clipboard.writeText(cached.url).then(() => true, () => false);
+      } else if (navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
+        const text = pendingLink.then(({ url }) => new Blob([url], { type: "text/plain" }));
+        void text.catch(() => {});
+        copied = navigator.clipboard.write([new ClipboardItem({ "text/plain": text })])
+          .then(() => true, () => false);
+      }
+    } catch {
+      // Keep the fetched URL available when automatic copying is unsupported.
+    }
+
+    try {
+      setInviteLink(await pendingLink);
+      if (await copied) setInviteFeedback("Link copied.");
+      else {
+        setShowInviteLink(true);
+        setInviteFeedback("Copy the link below to share it.");
+      }
+    } catch (failure) {
+      setInviteError(failure instanceof Error ? failure.message : "Could not get an invite link.");
     } finally {
       setInviteBusy(false);
     }
@@ -1310,28 +1353,27 @@ export default function GroupGalleryPage() {
                             >
                               {inviteBusy ? (
                                 <LoadingLabel>Preparing link…</LoadingLabel>
-                              ) : (
-                                <>
-                                  <span aria-hidden="true">＋</span>
-                                  Create invite link
-                                </>
-                              )}
+                              ) : inviteFeedback === "Link copied." ? (
+                                <span role="status">Link copied</span>
+                              ) : showInviteLink ? "Copy link" : "Copy invite link"}
                             </motion.button>
+                            {inviteFeedback && inviteFeedback !== "Link copied." && (
+                              <p className="membership-notice" role="status">{inviteFeedback}</p>
+                            )}
+                            {showInviteLink && inviteLink?.groupID === groupId && (
+                              <input
+                                className="group-drawer-invite-link"
+                                aria-label="Invite link"
+                                value={inviteLink.url}
+                                readOnly
+                                onFocus={(event) => event.currentTarget.select()}
+                              />
+                            )}
+                            {inviteError && <p className="error" role="alert">{inviteError}</p>}
                           </div>
                         )}
 
-                        {membershipError && (
-                          <p
-                            className={
-                              membershipError === "Invite link copied."
-                                ? "membership-notice"
-                                : "error"
-                            }
-                            role={membershipError === "Invite link copied." ? "status" : "alert"}
-                          >
-                            {membershipError}
-                          </p>
-                        )}
+                        {membershipError && <p className="error" role="alert">{membershipError}</p>}
 
                         <div className="group-drawer-member-heading">
                           <h3>Members</h3>

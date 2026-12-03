@@ -30,6 +30,8 @@ export default function GroupPickerDrawer({
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState("");
+  const creatingRef = useRef(false);
   const panelRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -127,21 +129,30 @@ export default function GroupPickerDrawer({
 
   async function createGroup(event: FormEvent) {
     event.preventDefault();
-    setError("");
+    if (creatingRef.current || loading || !token) return;
+    const groupName = name.trim();
+    if (!groupName) {
+      setCreateError("Enter a group name.");
+      return;
+    }
+
+    creatingRef.current = true;
+    setCreateError("");
     setCreating(true);
     try {
       const response = await fetch(`${api}/api/groups`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ name }),
+        body: JSON.stringify({ name: groupName }),
       });
       if (!response.ok) throw new Error((await response.text()) || "Could not create group.");
       const group = (await response.json()) as Group;
-      setGroups((current) => [group, ...current]);
+      setGroups((current) => [group, ...current.filter((item) => item.id !== group.id)]);
       setName("");
-    } catch (createError) {
-      setError(createError instanceof Error ? createError.message : "Could not create group.");
+    } catch (failure) {
+      setCreateError(failure instanceof Error ? failure.message : "Could not create group.");
     } finally {
+      creatingRef.current = false;
       setCreating(false);
     }
   }
@@ -197,20 +208,24 @@ export default function GroupPickerDrawer({
           )}
         </div>
 
-        <form className="group-picker-create" onSubmit={createGroup}>
-          <label htmlFor="group-picker-name">Create a group</label>
+        <form className="group-picker-create" onSubmit={createGroup} aria-labelledby="create-group-title">
+          <h2 id="create-group-title">Create a group</h2>
+          <label htmlFor="group-picker-name">Group name</label>
           <input
             id="group-picker-name"
             value={name}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => {
+              setName(event.target.value);
+              setCreateError("");
+            }}
             placeholder="e.g. Summer weekend"
             required
             maxLength={100}
-            disabled={creating || !token}
+            disabled={creating || loading || !token}
           />
-          <button type="submit" disabled={creating || !token} aria-busy={creating}>
+          {createError && <p className="group-picker-error" role="alert">{createError}</p>}
+          <button type="submit" disabled={creating || loading || !token} aria-busy={creating}>
             {creating ? <LoadingLabel>Creating group…</LoadingLabel> : "Create group"}
-            {!creating && <span aria-hidden="true">＋</span>}
           </button>
         </form>
 
