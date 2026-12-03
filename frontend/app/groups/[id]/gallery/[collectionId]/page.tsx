@@ -421,6 +421,12 @@ export default function CollectionGalleryPage() {
                 }
               }}
             >
+              <motion.span
+                className="ios-gallery-selection-toggle-surface"
+                layoutId="ios-gallery-selection-surface"
+                aria-hidden="true"
+                transition={{ layout: shouldReduceMotion ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 28, mass: 0.75 } }}
+              />
               <AnimatePresence mode="wait" initial={false}>
                 <motion.svg
                   key={selectionMenuOpen ? "close" : "select"}
@@ -429,7 +435,7 @@ export default function CollectionGalleryPage() {
                   initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.72, rotate: selectionMenuOpen ? -35 : 35 }}
                   animate={{ opacity: 1, scale: 1, rotate: 0 }}
                   exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.72, rotate: selectionMenuOpen ? 35 : -35 }}
-                  transition={{ duration: shouldReduceMotion ? 0.1 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  transition={shouldReduceMotion ? { duration: 0.1 } : { type: "spring", stiffness: 420, damping: 28, mass: 0.75 }}
                 >
                   {selectionMenuOpen ? <path d="m7 7 12 12M19 7 7 19" /> : <>
                     <path d="M10.5 3.75h7.75A2.75 2.75 0 0 1 21 6.5v8.75" />
@@ -451,7 +457,12 @@ export default function CollectionGalleryPage() {
                   exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92, y: -4 }}
                   transition={shouldReduceMotion ? { duration: 0.12 } : { type: "spring", stiffness: 440, damping: 28, mass: 0.75 }}
                 >
-                  <span className="ios-gallery-selection-goo-panel" aria-hidden="true" />
+                  <motion.span
+                    className="ios-gallery-selection-goo-panel"
+                    layoutId="ios-gallery-selection-surface"
+                    aria-hidden="true"
+                    transition={{ layout: shouldReduceMotion ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 28, mass: 0.75 } }}
+                  />
                   <div className="ios-gallery-selection-menu-heading">
                     <span>Select photos</span>
                     <span>{selectedPhotos.length} selected</span>
@@ -479,9 +490,6 @@ export default function CollectionGalleryPage() {
                     </button>
                   )}
                   {deleteError && <p className="ios-gallery-selection-error" role="alert">{deleteError}</p>}
-                  <button className="ios-gallery-selection-done" type="button" onClick={stopPhotoSelection} disabled={deleting}>
-                    Done
-                  </button>
                 </motion.div>
               )}
             </AnimatePresence>
