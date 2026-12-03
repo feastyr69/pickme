@@ -1863,6 +1863,36 @@
   transform: none;
 }
 
+.ios-group-page .missed-faces-collection .collection-card {
+  height: auto;
+}
+
+.ios-group-page .missed-faces-collection .collection-card-copy {
+  padding-bottom: 8px;
+}
+
+@font-face {
+  font-family: "Comic Neue";
+  src: url("/fonts/ComicNeue-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
+
+.missed-faces-note {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0 3px;
+  color: var(--color-ink);
+  font: 700 12px / 1.15 "Comic Neue", "Comic Sans MS", cursive;
+}
+
+.missed-faces-note svg {
+  display: block;
+}
+
 .ios-group-page .all-photos-option .collection-card {
   border-color: var(--color-photo-upload-border);
   box-shadow: var(--shadow-all-photos-card);
@@ -1876,17 +1906,6 @@
 .ios-group-page .no-face-cover {
   background: var(--color-no-face-cover);
   color: var(--color-no-face-cover-ink);
-}
-
-.ios-group-page .collection-cover .missed-faces-cover-image {
-  object-fit: cover;
-  object-position: center;
-  transform: none;
-}
-
-.ios-group-page .collection-cover.missed-faces-cover {
-  border: 1px solid var(--color-primary-border);
-  background: var(--color-primary-soft-hover);
 }
 
 .ios-group-page .unprocessed-cover {

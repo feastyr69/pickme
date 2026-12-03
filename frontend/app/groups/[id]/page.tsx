@@ -2037,10 +2037,10 @@ export default function GroupGalleryPage() {
                 </motion.div>
               )}
               {overview.unsure_count > 0 && (
-                <motion.div className="ios-collection-motion-wrap" key="possible-missed-faces">
+                <motion.div className="ios-collection-motion-wrap missed-faces-collection" key="possible-missed-faces">
                   <Link className="collection-card" href={`/groups/${encodeURIComponent(groupId)}/gallery/unsure`}>
-                    <div className="collection-cover unprocessed-cover missed-faces-cover">
-                      <img className="missed-faces-cover-image" src="/idkman.png" alt="" loading="lazy" />
+                    <div className="collection-cover unprocessed-cover">
+                      <span aria-hidden="true">?</span>
                       <span className="collection-badge">{overview.unsure_count}</span>
                     </div>
                     <div className="collection-card-copy">
@@ -2048,6 +2048,12 @@ export default function GroupGalleryPage() {
                       <p>Faces found in only one photo</p>
                     </div>
                   </Link>
+                  <p className="missed-faces-note">
+                    <svg width="40" height="29" viewBox="0 0 44 32" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M39 28c-6 3-17 1-17-5 0-7 10-8 9-3-2 7-19 6-23-2C6 14 8 8 12 4M4 8l8-4 3 8" />
+                    </svg>
+                    <span>I don’t trust my AI, definitely check this</span>
+                  </p>
                 </motion.div>
               )}
                 </motion.div>
