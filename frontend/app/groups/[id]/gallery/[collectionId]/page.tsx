@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -18,7 +18,31 @@ type Photo = {
   created_at: string;
 };
 type GroupAccess = { id: string; is_owner: boolean };
-type FaceGroup = { id: string; preview_url: string };
+type FaceGroup = { id: string; preview_url: string; bbox: number[] };
+
+function faceImageStyle(bbox: number[], width: number, height: number): CSSProperties | undefined {
+  if (bbox.length !== 4 || !bbox.every(Number.isFinite) || width <= 0 || height <= 0) return;
+  const [x1Raw, y1Raw, x2Raw, y2Raw] = bbox;
+  const x1 = Math.max(0, Math.min(width, x1Raw));
+  const y1 = Math.max(0, Math.min(height, y1Raw));
+  const x2 = Math.max(0, Math.min(width, x2Raw));
+  const y2 = Math.max(0, Math.min(height, y2Raw));
+  if (x2 <= x1 || y2 <= y1) return;
+  const aspect = width / height;
+  const baseW = Math.max(1, aspect) * 100;
+  const baseH = Math.max(1, 1 / aspect) * 100;
+  const zoom = Math.max(1, Math.min(4, Math.min(78 / (((x2 - x1) / width) * baseW), 78 / (((y2 - y1) / height) * baseH))));
+  const renderedW = baseW * zoom;
+  const renderedH = baseH * zoom;
+  return {
+    position: "absolute",
+    width: `${renderedW}%`,
+    height: `${renderedH}%`,
+    left: `${Math.max(100 - renderedW, Math.min(0, 50 - (((x1 + x2) / 2 / width) * renderedW)))}%`,
+    top: `${Math.max(100 - renderedH, Math.min(0, 50 - (((y1 + y2) / 2 / height) * renderedH)))}%`,
+    objectFit: "fill",
+  };
+}
 
 const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 
@@ -29,6 +53,8 @@ export default function CollectionGalleryPage() {
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [title, setTitle] = useState("Photo collection");
   const [facePreview, setFacePreview] = useState("");
+  const [faceBounds, setFaceBounds] = useState<number[]>([]);
+  const [faceDimensions, setFaceDimensions] = useState<[number, number]>([0, 0]);
   const [activePhoto, setActivePhoto] = useState<Photo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -85,10 +111,13 @@ export default function CollectionGalleryPage() {
         );
         if (faceResponse.ok) {
           const faceGroups = (await faceResponse.json()) as { face_groups: FaceGroup[] };
-          setFacePreview(faceGroups.face_groups.find((face) => face.id === collectionId)?.preview_url ?? "");
+          const selectedFace = faceGroups.face_groups.find((face) => face.id === collectionId);
+          setFacePreview(selectedFace?.preview_url ?? "");
+          setFaceBounds(selectedFace?.bbox ?? []);
         }
       } else {
         setFacePreview("");
+        setFaceBounds([]);
       }
       if (collectionId === "all") setTitle("All photos");
       else if (collectionId === "no-faces") setTitle("No faces");
@@ -248,7 +277,12 @@ export default function CollectionGalleryPage() {
               </h1>
               {facePreview && (
                 <span className="ios-gallery-face-blob" role="img" aria-label="Selected face">
-                  <img src={facePreview} alt="" />
+                  <img
+                    src={facePreview}
+                    alt=""
+                    onLoad={(event) => setFaceDimensions([event.currentTarget.naturalWidth, event.currentTarget.naturalHeight])}
+                    style={faceImageStyle(faceBounds, faceDimensions[0], faceDimensions[1])}
+                  />
                 </span>
               )}
             </div>

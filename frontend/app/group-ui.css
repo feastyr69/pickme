@@ -41,6 +41,7 @@
 }
 
 .ios-gallery-face-blob {
+  position: relative;
   display: block;
   width: 120px;
   height: 120px;

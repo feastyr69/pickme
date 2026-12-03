@@ -4,7 +4,10 @@ export default function AppFooter() {
   return (
     <footer className="app-footer">
       <div className="app-footer-inner">
-        <p className="app-footer-tagline">Made with <span aria-label="love">❤️</span> by feastyr</p>
+        <div className="app-footer-copy">
+          <p className="app-footer-tagline">Made by Feastyr</p>
+          <p className="app-footer-copyright">© {year} pickME</p>
+        </div>
         <nav className="app-footer-socials" aria-label="Social links">
           <a href="https://github.com/feastyr69" target="_blank" rel="noreferrer" aria-label="GitHub">
             <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
@@ -24,7 +27,6 @@ export default function AppFooter() {
             </svg>
           </a>
         </nav>
-        <p className="app-footer-copyright">© {year} pickME</p>
       </div>
     </footer>
   );
