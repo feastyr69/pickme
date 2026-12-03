@@ -1989,7 +1989,7 @@ export default function GroupGalleryPage() {
             {(overview.no_face_count > 0 || overview.unprocessed_count > 0 || overview.unsure_count > 0) && (
               <section aria-labelledby="other-photos-title">
                 <h2 id="other-photos-title" className="collection-section-heading">Other photos</h2>
-                <motion.div className="collection-grid ios-collection-grid" role="group" aria-label="Other photos" initial="hidden" animate="show">
+                <motion.div className="collection-grid ios-collection-grid other-photos-grid" role="group" aria-label="Other photos" initial="hidden" animate="show">
               {overview.no_face_count > 0 && (
                 <motion.div
                   className="ios-collection-motion-wrap"

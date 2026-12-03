@@ -1899,6 +1899,17 @@
   transform: none;
 }
 
+.ios-group-page .other-photos-grid .collection-card {
+  display: block;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.ios-group-page .other-photos-grid .collection-card:hover {
+  box-shadow: none;
+}
+
 .ios-group-page .missed-faces-collection .collection-card {
   height: auto;
 }
@@ -1927,6 +1938,10 @@
 
 .missed-faces-note svg {
   display: block;
+}
+
+.missed-faces-note span {
+  transform: translateY(10px);
 }
 
 .ios-group-page .all-photos-option .collection-card {
