@@ -394,6 +394,7 @@ export default function CollectionGalleryPage() {
             {photos.map((photo) => {
               return (
                 <motion.button
+                  layoutId={`photo-preview-${photo.id}`}
                   className="ios-photo-tile group relative block aspect-square w-full overflow-hidden rounded-[18px] bg-[var(--color-surface-raised)] text-left shadow-[var(--shadow-elevation-2)] outline-none focus-visible:ring-4 focus-visible:ring-[var(--color-primary)]/35 sm:rounded-[22px]"
                   key={photo.id}
                   type="button"
@@ -409,12 +410,14 @@ export default function CollectionGalleryPage() {
                   whileHover={shouldReduceMotion ? undefined : { y: -2 }}
                   whileTap={shouldReduceMotion ? undefined : { scale: 0.985 }}
                 >
-                  <img
+                  <motion.img
+                    layoutId={`photo-preview-image-${photo.id}`}
                     className="ios-photo-image absolute inset-0 size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.035]"
                     src={photo.thumb_url}
                     alt=""
                     loading="lazy"
                     decoding="async"
+                    transition={{ layout: shouldReduceMotion ? { duration: 0 } : { type: "spring", stiffness: 320, damping: 30, mass: 0.8 } }}
                   />
                 </motion.button>
               );
@@ -425,7 +428,7 @@ export default function CollectionGalleryPage() {
       <AnimatePresence>
         {activePhoto && (
           <motion.div
-            className="ios-lightbox-backdrop fixed inset-0 z-30 grid place-items-center bg-[var(--color-ink)]/95 p-3 backdrop-blur-md sm:p-6"
+            className="ios-lightbox-backdrop fixed inset-0 z-30 grid place-items-center bg-[var(--color-ink)]/95 px-3 py-[max(12px,env(safe-area-inset-top))] pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur-md sm:p-6"
             onMouseDown={() => setActivePhoto(null)}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -433,7 +436,8 @@ export default function CollectionGalleryPage() {
             transition={{ duration: shouldReduceMotion ? 0 : 0.2 }}
           >
             <motion.section
-              className="ios-lightbox relative flex max-h-full w-full max-w-[1180px] flex-col gap-3 sm:gap-4"
+              layoutId={`photo-preview-${activePhoto.id}`}
+              className="ios-lightbox relative flex max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-24px)] w-full max-w-[1180px] flex-col items-center gap-3 sm:gap-4"
               role="dialog"
               aria-modal="true"
               aria-label="Photo preview"
@@ -444,16 +448,22 @@ export default function CollectionGalleryPage() {
               exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.985, y: 6 }}
               transition={{ duration: shouldReduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
             >
-              <div className="ios-lightbox-toolbar flex items-center justify-between gap-3 text-white">
-                <p className="min-w-0 truncate text-[13px] font-medium text-white/75 sm:text-sm">
+              <p className="w-full truncate text-center text-[13px] font-medium text-white/75 sm:text-sm">
                   {new Date(activePhoto.created_at).toLocaleDateString(undefined, {
                     dateStyle: "long",
                   })}
-                </p>
-                <div className="ios-lightbox-actions flex shrink-0 items-center gap-2">
+              </p>
+              <motion.img
+                layoutId={`photo-preview-image-${activePhoto.id}`}
+                className="ios-lightbox-image block max-h-[calc(100dvh-190px)] max-w-full rounded-[16px] object-contain sm:max-h-[calc(100dvh-170px)] sm:rounded-[20px]"
+                src={activePhoto.preview_url}
+                alt="Photo preview"
+                transition={{ layout: shouldReduceMotion ? { duration: 0 } : { type: "spring", stiffness: 320, damping: 30, mass: 0.8 } }}
+              />
+              <div className="ios-lightbox-actions flex w-full shrink-0 items-center justify-center gap-2">
                   <button
                     ref={downloadButtonRef}
-                    className="ios-lightbox-button inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-white/20 bg-white/[0.08] px-3 text-[12px] font-semibold text-white transition-colors hover:bg-white/[0.15] disabled:opacity-50 sm:gap-2 sm:px-4 sm:text-[13px]"
+                    className="ios-lightbox-button inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/[0.07] px-3 text-[12px] font-medium text-white/90 backdrop-blur-xl transition-colors hover:border-white/25 hover:bg-white/[0.13] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-50 sm:min-h-10 sm:px-3.5"
                     type="button"
                     disabled={downloading || deleting}
                     aria-busy={downloading}
@@ -483,37 +493,38 @@ export default function CollectionGalleryPage() {
                   {isOwner && (
                     <button
                       ref={deleteButtonRef}
-                      className="ios-lightbox-button min-h-11 rounded-full border border-[var(--color-danger-border)]/35 bg-[var(--color-danger)] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--color-danger-pressed)] disabled:opacity-50"
+                      className="ios-lightbox-button inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-red-300/25 bg-white/[0.05] px-3 text-[12px] font-medium text-red-100 transition-colors hover:border-red-200/45 hover:bg-red-400/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-200 disabled:opacity-50 sm:min-h-10 sm:px-3.5"
                       type="button"
                       disabled={downloading || deleting}
                       aria-busy={deleting}
                       onClick={() => void deletePhoto(activePhoto)}
                     >
-                      {deleting ? <LoadingLabel>Deleting…</LoadingLabel> : "Delete"}
+                      {deleting ? <LoadingLabel>Deleting…</LoadingLabel> : (
+                        <>
+                          <svg aria-hidden="true" className="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M3.5 5.5h13M7 5.5V3.8h6v1.7m2.5 0-.8 11H5.3l-.8-11m3.8 3v5m3.4-5v5" />
+                          </svg>
+                          Delete
+                        </>
+                      )}
                     </button>
                   )}
                   <button
                     ref={closeButtonRef}
-                    className="ios-lightbox-close grid size-11 place-items-center rounded-full border border-white/20 bg-white/[0.08] text-white transition-colors hover:bg-white/[0.15] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-50 sm:w-auto sm:gap-2 sm:px-4"
+                    className="ios-lightbox-close inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/[0.07] px-3 text-white/90 backdrop-blur-xl transition-colors hover:border-white/25 hover:bg-white/[0.13] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-50 sm:min-h-10"
                     type="button"
                     aria-label="Close photo preview"
                     disabled={deleting}
                     onClick={() => setActivePhoto(null)}
                   >
-                    <span className="text-[22px] leading-none" aria-hidden="true">
-                      ×
-                    </span>
-                    <span className="hidden text-[13px] font-semibold sm:inline">Close</span>
+                    <svg aria-hidden="true" className="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+                      <path d="m5 5 10 10M15 5 5 15" />
+                    </svg>
+                    <span className="text-[12px] font-medium">Close</span>
                   </button>
                 </div>
-              </div>
               {downloadError && <p className="ios-lightbox-error mt-3 rounded-xl border border-[var(--color-danger-border)]/20 bg-[var(--color-danger)] px-4 py-2.5 text-sm text-white" role="alert">{downloadError}</p>}
               {deleteError && <p className="ios-lightbox-error mt-3 rounded-xl border border-[var(--color-danger-border)]/20 bg-[var(--color-danger)] px-4 py-2.5 text-sm text-white" role="alert">{deleteError}</p>}
-              <img
-                className="ios-lightbox-image mx-auto block max-h-[calc(100dvh-100px)] max-w-full rounded-[14px] object-contain sm:max-h-[calc(100dvh-112px)] sm:rounded-[18px]"
-                src={activePhoto.preview_url}
-                alt={`Photo added ${new Date(activePhoto.created_at).toLocaleDateString()}`}
-              />
             </motion.section>
           </motion.div>
         )}
