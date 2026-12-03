@@ -22,7 +22,12 @@ import { loadUploads, removeUpload, saveUpload, StoredUpload } from "../../../li
 import { showToast, updateUploadSummary } from "../../../lib/toast";
 
 type Group = { id: string; name: string; created_at: string; is_owner: boolean };
-type GroupMember = { user_id: string; display_name: string; is_owner: boolean };
+type GroupMember = {
+  user_id: string;
+  display_name: string;
+  avatar_url: string;
+  is_owner: boolean;
+};
 type FaceGroup = {
   id: string;
   photo_count: number;
@@ -1280,8 +1285,25 @@ export default function GroupGalleryPage() {
                             <li key={member.user_id}>
                               <div className="member-identity">
                                 <span className="member-avatar" aria-hidden="true">
-                                  {member.display_name?.trim().charAt(0).toUpperCase() ||
-                                    (member.is_owner ? "O" : "M")}
+                                  {member.avatar_url ? (
+                                    <img
+                                      src={member.avatar_url}
+                                      alt=""
+                                      referrerPolicy="no-referrer"
+                                      onError={() =>
+                                        setMembers((current) =>
+                                          current.map((item) =>
+                                            item.user_id === member.user_id
+                                              ? { ...item, avatar_url: "" }
+                                              : item,
+                                          ),
+                                        )
+                                      }
+                                    />
+                                  ) : (
+                                    member.display_name?.trim().charAt(0).toUpperCase() ||
+                                    (member.is_owner ? "O" : "M")
+                                  )}
                                 </span>
                                 <span className="member-copy">
                                   <span className="member-name">

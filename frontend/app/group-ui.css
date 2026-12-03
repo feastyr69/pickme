@@ -1009,6 +1009,7 @@
   width: 42px;
   height: 42px;
   flex: 0 0 auto;
+  overflow: hidden;
   place-items: center;
   border-radius: 14px;
   background: var(--color-surface);
@@ -1310,21 +1311,31 @@
 }
 
 .group-drawer-panel .member-list {
+  display: grid;
+  gap: 10px;
   margin: 0;
-  overflow: hidden;
+  padding: 0;
   border: 0;
-  border-radius: 18px;
-  background: var(--color-group-card-fill);
-  box-shadow: var(--shadow-group-card);
+  background: transparent;
 }
 
 .group-drawer-panel .member-list li {
-  min-height: 68px;
-  padding: 10px 12px;
+  min-height: 82px;
+  padding: 14px 14px;
+  border: 1px solid color-mix(in srgb, var(--color-border) 72%, transparent);
+  border-radius: 17px;
+  background: var(--color-group-card-fill);
+  box-shadow: 0 3px 12px rgb(20 28 24 / 4%);
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
 }
 
-.group-drawer-panel .member-list li + li {
-  border-top: 1px solid var(--color-group-separator);
+.group-drawer-panel .member-list li:hover {
+  transform: translateY(-1px);
+  border-color: var(--color-primary-border);
+  box-shadow: var(--shadow-group-card);
 }
 
 .group-drawer-panel .group-drawer-danger-zone {
@@ -1388,16 +1399,25 @@
 
 .group-drawer-panel .member-avatar {
   display: grid;
-  width: 42px;
-  height: 42px;
-  flex: 0 0 auto;
+  width: 50px;
+  height: 50px;
+  flex: 0 0 50px;
+  overflow: hidden;
   place-items: center;
   border: 1px solid var(--color-primary-border);
-  border-radius: 50%;
+  border-radius: 15px;
   background: var(--color-primary-soft);
   color: var(--color-primary);
   font-size: 14px;
   font-weight: 750;
+}
+
+.group-drawer-panel .member-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  object-fit: cover;
 }
 
 .group-drawer-panel .member-copy {
