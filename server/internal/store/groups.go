@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -12,10 +13,11 @@ import (
 )
 
 type Group struct {
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
-	CreatedAt time.Time `json:"created_at"`
-	IsOwner   bool      `json:"is_owner"`
+	ID        string     `json:"id"`
+	Name      string     `json:"name"`
+	CreatedAt time.Time  `json:"created_at"`
+	ExpiresAt *time.Time `json:"expires_at"`
+	IsOwner   bool       `json:"is_owner"`
 }
 
 type GroupMember struct {
@@ -45,16 +47,16 @@ type GroupStore struct {
 
 var ErrLegacyInvitationTokenUnavailable = errors.New("the active invitation predates recoverable token storage")
 
-func (s *GroupStore) CreateGroup(ctx context.Context, ownerID, name string) (*Group, error) {
+func (s *GroupStore) CreateGroup(ctx context.Context, ownerID, name string, days int) (*Group, error) {
 
 	query := `
-	INSERT INTO groups (owner_id, name)
-	VALUES ($1, $2)
-	RETURNING id, name, created_at
+	INSERT INTO groups (owner_id, name, expires_at)
+ VALUES ($1, $2, now() + $3::int * interval '24 hours')
+	RETURNING id, name, created_at, expires_at
 	`
 
 	var g Group
-	err := s.Pool.QueryRow(ctx, query, ownerID, name).Scan(&g.ID, &g.Name, &g.CreatedAt)
+	err := s.Pool.QueryRow(ctx, query, ownerID, name, days).Scan(&g.ID, &g.Name, &g.CreatedAt, &g.ExpiresAt)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create group: %w", err)
 	}
@@ -68,15 +70,15 @@ func (s *GroupStore) ListGroups(ctx context.Context, ownerID string) ([]Group, e
 	cacheKey := "groups:list:" + ownerID
 	var cached []Group
 	if s.Cache.Get(cacheKey, &cached) {
-		return cached, nil
+		return slices.DeleteFunc(cached, func(g Group) bool { return g.ExpiresAt != nil && !time.Now().Before(*g.ExpiresAt) }), nil
 	}
 	query := `
-	SELECT g.id, g.name, g.created_at, (g.owner_id = $1) AS is_owner
+	SELECT g.id, g.name, g.created_at, g.expires_at, (g.owner_id = $1) AS is_owner
 	FROM groups g
-	WHERE g.owner_id = $1
+	WHERE g.deletion_requested_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > now()) AND (g.owner_id = $1
 	   OR EXISTS (
 		SELECT 1 FROM group_members gm WHERE gm.group_id = g.id AND gm.user_id = $1
-	   )
+	   ))
 	ORDER BY g.created_at DESC
 	`
 
@@ -89,7 +91,7 @@ func (s *GroupStore) ListGroups(ctx context.Context, ownerID string) ([]Group, e
 	groups := []Group{}
 	for rows.Next() {
 		var g Group
-		if err := rows.Scan(&g.ID, &g.Name, &g.CreatedAt, &g.IsOwner); err != nil {
+		if err := rows.Scan(&g.ID, &g.Name, &g.CreatedAt, &g.ExpiresAt, &g.IsOwner); err != nil {
 			return nil, fmt.Errorf("failed to scan group: %w", err)
 		}
 		groups = append(groups, g)
@@ -104,7 +106,7 @@ func (s *GroupStore) ListGroups(ctx context.Context, ownerID string) ([]Group, e
 
 func (s *GroupStore) UserOwnsGroup(ctx context.Context, ownerID, groupID string) (bool, error) {
 	var exists bool
-	err := s.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM groups WHERE id = $1 AND owner_id = $2)`, groupID, ownerID).Scan(&exists)
+	err := s.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM groups WHERE id = $1 AND owner_id = $2 AND deletion_requested_at IS NULL AND (expires_at IS NULL OR expires_at > now()))`, groupID, ownerID).Scan(&exists)
 	return exists, err
 }
 
@@ -113,7 +115,7 @@ func (s *GroupStore) UserCanAccessGroup(ctx context.Context, userID, groupID str
 	err := s.Pool.QueryRow(ctx, `
 		SELECT EXISTS (
 			SELECT 1 FROM groups g
-			WHERE g.id = $1 AND (
+			WHERE g.id = $1 AND g.deletion_requested_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > now()) AND (
 				g.owner_id = $2 OR EXISTS (
 					SELECT 1 FROM group_members gm
 					WHERE gm.group_id = g.id AND gm.user_id = $2
@@ -193,7 +195,7 @@ func (s *GroupStore) RemoveGroupMember(ctx context.Context, groupID, ownerID, me
 		DELETE FROM group_members gm
 		USING groups g
 		WHERE gm.group_id = $1 AND gm.user_id = $2
-			AND g.id = gm.group_id AND g.owner_id = $3
+			AND g.id = gm.group_id AND g.owner_id = $3 AND g.deletion_requested_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > now())
 	`, groupID, memberID, ownerID)
 	if err != nil {
 		return false, fmt.Errorf("remove group member: %w", err)
@@ -214,7 +216,7 @@ func (s *GroupStore) GetOrCreateGroupInvitation(ctx context.Context, groupID, ow
 
 	var groupExists bool
 	err = tx.QueryRow(ctx, `
-		SELECT TRUE FROM groups WHERE id = $1 AND owner_id = $2 FOR UPDATE
+		SELECT TRUE FROM groups WHERE id = $1 AND owner_id = $2 AND deletion_requested_at IS NULL AND (expires_at IS NULL OR expires_at > now()) FOR UPDATE
 	`, groupID, ownerID).Scan(&groupExists)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false, pgx.ErrNoRows
@@ -250,7 +252,7 @@ func (s *GroupStore) GetOrCreateGroupInvitation(ctx context.Context, groupID, ow
 
 	err = tx.QueryRow(ctx, `
 		INSERT INTO group_invitations (group_id, invited_by, token_hash, token, expires_at)
-		SELECT g.id, g.owner_id, $3, $4, $5
+		SELECT g.id, g.owner_id, $3, $4, LEAST($5, g.expires_at)
 		FROM groups g
 		WHERE g.id = $1 AND g.owner_id = $2
 		RETURNING id, created_at, expires_at, token
@@ -277,9 +279,9 @@ func (s *GroupStore) GetInvitationDetails(ctx context.Context, tokenHash []byte)
 	}
 	var details InvitationDetails
 	err := s.Pool.QueryRow(ctx, `
-		SELECT g.id, g.name, gi.expires_at
+		SELECT g.id, g.name, LEAST(gi.expires_at, g.expires_at)
 		FROM group_invitations gi JOIN groups g ON g.id = gi.group_id
-		WHERE gi.token_hash = $1 AND gi.expires_at > now()
+		WHERE gi.token_hash = $1 AND gi.expires_at > now() AND g.deletion_requested_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > now())
 	`, tokenHash).Scan(&details.GroupID, &details.GroupName, &details.ExpiresAt)
 	if err != nil {
 		return nil, err
@@ -299,7 +301,7 @@ func (s *GroupStore) AcceptGroupInvitation(ctx context.Context, tokenHash []byte
 	err = tx.QueryRow(ctx, `
 		SELECT gi.id, g.id, g.owner_id
 		FROM group_invitations gi JOIN groups g ON g.id = gi.group_id
-		WHERE gi.token_hash = $1 AND gi.expires_at > now()
+		WHERE gi.token_hash = $1 AND gi.expires_at > now() AND g.deletion_requested_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > now())
 		FOR UPDATE OF gi
 	`, tokenHash).Scan(&invitationID, &groupID, &ownerID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -328,8 +330,8 @@ func (s *GroupStore) AcceptGroupInvitation(ctx context.Context, tokenHash []byte
 	return groupID, nil
 }
 
-func (s *GroupStore) DeleteGroupForUser(ctx context.Context, ownerID, groupID string) (bool, error) {
-	result, err := s.Pool.Exec(ctx, `DELETE FROM groups WHERE id = $1 AND owner_id = $2`, groupID, ownerID)
+func (s *GroupStore) ScheduleGroupDeletion(ctx context.Context, ownerID, groupID string) (bool, error) {
+	result, err := s.Pool.Exec(ctx, `UPDATE groups SET deletion_requested_at = now() WHERE id = $1 AND owner_id = $2 AND deletion_requested_at IS NULL`, groupID, ownerID)
 	if err != nil {
 		return false, fmt.Errorf("delete group: %w", err)
 	}
@@ -345,9 +347,9 @@ func (s *GroupStore) RenameGroupForUser(ctx context.Context, ownerID, groupID, n
 	err := s.Pool.QueryRow(ctx, `
 		UPDATE groups
 		SET name = $3
-		WHERE id = $1 AND owner_id = $2
-		RETURNING id, name, created_at
-	`, groupID, ownerID, name).Scan(&group.ID, &group.Name, &group.CreatedAt)
+		WHERE id = $1 AND owner_id = $2 AND deletion_requested_at IS NULL AND (expires_at IS NULL OR expires_at > now())
+		RETURNING id, name, created_at, expires_at
+	`, groupID, ownerID, name).Scan(&group.ID, &group.Name, &group.CreatedAt, &group.ExpiresAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false, nil
 	}

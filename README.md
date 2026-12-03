@@ -144,6 +144,12 @@ After the face-cluster schema from migrations `003` and `004` is installed, appl
 
 The face worker writes one row per detected face to `face_embeddings` using `photo_id`, `group_id`, `bbox integer[]`, and `embedding vector(512)`. Migration `003_face_clusters.sql` adds its `cluster_id` link and creates `face_clusters`; migration `004_face_group_search_index.sql` supports exact nearest-face matching within each group. A processed photo with no embedding rows appears under **No faces**. Photos present before that migration are marked **Unprocessed** and are not automatically reprocessed. The extractor's detection score is not stored.
 
+### Temporary groups
+
+Apply `server/migrations/009_group_expiry.sql` before deploying the updated API and frontend. New groups require `duration_days` of 3, 7, or 14. Existing groups keep their current access and have no expiration. The server stops granting access at the deadline. The same cleanup queue handles manual group deletion.
+
+The API checks for groups to clean up at startup and every minute. It waits at least five minutes after expiry or manual deletion to let previously issued upload URLs lapse. Cleanup needs permission to list and delete thumbnails and previews in Supabase Storage, and to list and delete object versions in Backblaze B2. Database deletion follows successful storage cleanup. Public preview and thumbnail URLs may remain reachable until storage cleanup finishes.
+
 ### Run the backend
 
 ```sh

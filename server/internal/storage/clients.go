@@ -84,32 +84,40 @@ func (s *DualStorage) DeletePhotoObjects(ctx context.Context, groupID, photoID, 
 	return nil
 }
 
-func (s *DualStorage) PresignImageUploads(ctx context.Context, groupID, photoID, ext, originalContentType string, originalSize int64) (thumbUploadURL, previewUploadURL, originalUploadURL, thumbURL, previewURL, originalKey string, err error) {
+func (s *DualStorage) PresignImageUploads(ctx context.Context, groupID, photoID, ext, originalContentType string, originalSize int64, deadline *time.Time) (thumbUploadURL, previewUploadURL, originalUploadURL, thumbURL, previewURL, originalKey string, err error) {
+	lifetime := presignLifetime(5*time.Minute, deadline)
+	if lifetime <= 0 {
+		return "", "", "", "", "", "", fmt.Errorf("group expired")
+	}
 	thumbKey := fmt.Sprintf("thumbs/%s/%s.webp", groupID, photoID)
 	previewKey := fmt.Sprintf("previews/%s/%s.webp", groupID, photoID)
 	originalKey = fmt.Sprintf("originals/%s/%s.%s", groupID, photoID, ext)
-	thumbPresign, err := s.supabase.PresignPutObject(ctx, &s3.PutObjectInput{Bucket: aws.String(s.supabaseBucket), Key: aws.String(thumbKey), ContentType: aws.String("image/webp")}, func(options *s3.PresignOptions) { options.Expires = 5 * time.Minute })
+	thumbPresign, err := s.supabase.PresignPutObject(ctx, &s3.PutObjectInput{Bucket: aws.String(s.supabaseBucket), Key: aws.String(thumbKey), ContentType: aws.String("image/webp")}, func(options *s3.PresignOptions) { options.Expires = lifetime })
 	if err != nil {
 		return "", "", "", "", "", "", fmt.Errorf("presign thumbnail upload: %w", err)
 	}
-	previewPresign, err := s.supabase.PresignPutObject(ctx, &s3.PutObjectInput{Bucket: aws.String(s.supabaseBucket), Key: aws.String(previewKey), ContentType: aws.String("image/webp")}, func(options *s3.PresignOptions) { options.Expires = 5 * time.Minute })
+	previewPresign, err := s.supabase.PresignPutObject(ctx, &s3.PutObjectInput{Bucket: aws.String(s.supabaseBucket), Key: aws.String(previewKey), ContentType: aws.String("image/webp")}, func(options *s3.PresignOptions) { options.Expires = lifetime })
 	if err != nil {
 		return "", "", "", "", "", "", fmt.Errorf("presign preview upload: %w", err)
 	}
-	originalPresign, err := s.b2.PresignPutObject(ctx, &s3.PutObjectInput{Bucket: aws.String(s.b2Bucket), Key: aws.String(originalKey), ContentType: aws.String(originalContentType), ContentLength: aws.Int64(originalSize)}, func(options *s3.PresignOptions) { options.Expires = 5 * time.Minute })
+	originalPresign, err := s.b2.PresignPutObject(ctx, &s3.PutObjectInput{Bucket: aws.String(s.b2Bucket), Key: aws.String(originalKey), ContentType: aws.String(originalContentType), ContentLength: aws.Int64(originalSize)}, func(options *s3.PresignOptions) { options.Expires = lifetime })
 	if err != nil {
 		return "", "", "", "", "", "", fmt.Errorf("presign original upload: %w", err)
 	}
 	return thumbPresign.URL, previewPresign.URL, originalPresign.URL, s.publicURL(thumbKey), s.publicURL(previewKey), originalKey, nil
 }
 
-func (s *DualStorage) PresignOriginalDownload(ctx context.Context, originalKey, photoID string) (string, error) {
+func (s *DualStorage) PresignOriginalDownload(ctx context.Context, originalKey, photoID string, deadline *time.Time) (string, error) {
+	lifetime := presignLifetime(2*time.Minute, deadline)
+	if lifetime <= 0 {
+		return "", fmt.Errorf("group expired")
+	}
 	ext := path.Ext(originalKey)
 	if ext != ".jpg" && ext != ".png" && ext != ".webp" {
 		ext = ".jpg"
 	}
 	response := fmt.Sprintf(`attachment; filename="pickme-%s%s"`, photoID, ext)
-	presigned, err := s.b2.PresignGetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(s.b2Bucket), Key: aws.String(originalKey), ResponseContentDisposition: aws.String(response)}, func(options *s3.PresignOptions) { options.Expires = 2 * time.Minute })
+	presigned, err := s.b2.PresignGetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(s.b2Bucket), Key: aws.String(originalKey), ResponseContentDisposition: aws.String(response)}, func(options *s3.PresignOptions) { options.Expires = lifetime })
 	if err != nil {
 		return "", fmt.Errorf("presign original download: %w", err)
 	}
@@ -149,3 +157,10 @@ func (s *DualStorage) publicURL(key string) string {
 }
 
 func env(key string) string { return strings.TrimSpace(os.Getenv(key)) }
+
+func presignLifetime(maximum time.Duration, deadline *time.Time) time.Duration {
+	if deadline == nil {
+		return maximum
+	}
+	return min(maximum, time.Until(*deadline).Truncate(time.Second))
+}

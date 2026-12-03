@@ -84,9 +84,11 @@ func (h *UploadHandler) PresignUploads(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.GroupID = strings.TrimSpace(req.GroupID)
-	if _, err := uuid.Parse(req.GroupID); err != nil || req.OriginalSize <= 0 || req.OriginalSize > maxOriginalSize {
+	if groupID, err := uuid.Parse(req.GroupID); err != nil || req.OriginalSize <= 0 || req.OriginalSize > maxOriginalSize {
 		http.Error(w, "Invalid group_id or original_size", http.StatusBadRequest)
 		return
+	} else {
+		req.GroupID = groupID.String()
 	}
 	ext, ok := originalExtension(req.OriginalContentType)
 	if !ok {
@@ -125,7 +127,16 @@ func (h *UploadHandler) PresignUploads(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, presignResponse{PhotoID: photoID, CompletedPhoto: photo})
 		return
 	}
-	thumbPut, previewPut, originalPut, thumbURL, previewURL, originalKey, err := h.Storage.PresignImageUploads(r.Context(), req.GroupID, photoID, ext, req.OriginalContentType, req.OriginalSize)
+	deadline, err := h.Groups.GroupDeadline(r.Context(), req.GroupID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		http.Error(w, "Could not verify group expiration", http.StatusInternalServerError)
+		return
+	}
+	thumbPut, previewPut, originalPut, thumbURL, previewURL, originalKey, err := h.Storage.PresignImageUploads(r.Context(), req.GroupID, photoID, ext, req.OriginalContentType, req.OriginalSize, deadline)
 	if err != nil {
 		http.Error(w, "Failed to create upload URLs", http.StatusInternalServerError)
 		return
@@ -473,7 +484,16 @@ func (h *UploadHandler) DownloadOriginal(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "Failed to fetch photo", http.StatusInternalServerError)
 		return
 	}
-	url, err := h.Storage.PresignOriginalDownload(r.Context(), photo.OriginalKey, photo.ID)
+	deadline, err := h.Groups.GroupDeadline(r.Context(), photo.GroupID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		http.Error(w, "Could not verify group expiration", http.StatusInternalServerError)
+		return
+	}
+	url, err := h.Storage.PresignOriginalDownload(r.Context(), photo.OriginalKey, photo.ID, deadline)
 	if err != nil {
 		http.Error(w, "Failed to create download URL", http.StatusInternalServerError)
 		return

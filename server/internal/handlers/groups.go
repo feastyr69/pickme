@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/feastyr69/pickme/server/internal/middleware"
-	"github.com/feastyr69/pickme/server/internal/storage"
 	"github.com/feastyr69/pickme/server/internal/store"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -21,13 +20,12 @@ import (
 const groupInviteLifetime = 7 * 24 * time.Hour
 
 type GroupHandler struct {
-	Store   *store.GroupStore
-	Photos  *store.PhotoStore
-	Storage *storage.DualStorage
+	Store *store.GroupStore
 }
 
 type createGroupRequest struct {
-	Name string `json:"name"`
+	Name         string `json:"name"`
+	DurationDays int    `json:"duration_days"`
 }
 
 func (h *GroupHandler) CreateGroup(w http.ResponseWriter, r *http.Request) {
@@ -50,7 +48,11 @@ func (h *GroupHandler) CreateGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	group, err := h.Store.CreateGroup(r.Context(), userID, req.Name)
+	if req.DurationDays != 3 && req.DurationDays != 7 && req.DurationDays != 14 {
+		http.Error(w, "Choose a duration of 3, 7, or 14 days", http.StatusBadRequest)
+		return
+	}
+	group, err := h.Store.CreateGroup(r.Context(), userID, req.Name, req.DurationDays)
 	if err != nil {
 		http.Error(w, "Failed to create group", http.StatusInternalServerError)
 		return
@@ -124,33 +126,7 @@ func (h *GroupHandler) DeleteGroup(w http.ResponseWriter, r *http.Request) {
 	}
 	groupID := groupUUID.String()
 
-	owned, err := h.Store.UserOwnsGroup(r.Context(), userID, groupID)
-	if err != nil {
-		http.Error(w, "Failed to verify group", http.StatusInternalServerError)
-		return
-	}
-	if !owned {
-		http.NotFound(w, r)
-		return
-	}
-
-	photos, err := h.Photos.ListPhotosByGroupFresh(r.Context(), groupID)
-	if err != nil {
-		http.Error(w, "Failed to list group photos for cleanup", http.StatusInternalServerError)
-		return
-	}
-	for _, photo := range photos {
-		if !h.Storage.ValidOriginalKey(groupID, photo.ID, photo.OriginalKey) {
-			http.Error(w, "A photo has invalid storage metadata; group was not deleted", http.StatusInternalServerError)
-			return
-		}
-		if err := h.Storage.DeletePhotoObjects(r.Context(), groupID, photo.ID, photo.OriginalKey); err != nil {
-			http.Error(w, "Could not remove all group photos from storage; retry group deletion", http.StatusBadGateway)
-			return
-		}
-	}
-
-	deleted, err := h.Store.DeleteGroupForUser(r.Context(), userID, groupID)
+	deleted, err := h.Store.ScheduleGroupDeletion(r.Context(), userID, groupID)
 	if err != nil {
 		http.Error(w, "Failed to delete group", http.StatusInternalServerError)
 		return

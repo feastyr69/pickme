@@ -39,7 +39,10 @@ func main() {
 	if err != nil {
 		log.Fatalf("Storage setup failed: %v", err)
 	}
-	groupHandler := &handlers.GroupHandler{Store: groupStore, Photos: photoStore, Storage: dualStorage}
+	cleanupCtx, stopCleanup := context.WithCancel(context.Background())
+	defer stopCleanup()
+	go services.RunGroupCleanup(cleanupCtx, groupStore, dualStorage)
+	groupHandler := &handlers.GroupHandler{Store: groupStore}
 	jwtVerifier, err := middleware.NewSupabaseJWTVerifier(os.Getenv("SUPABASE_URL"))
 	if err != nil {
 		log.Fatalf("JWT verifier setup failed: %v", err)

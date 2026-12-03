@@ -22,7 +22,7 @@ import { uploadPhoto } from "../../../lib/uploadPhoto";
 import { loadUploads, removeUpload, saveUpload, StoredUpload } from "../../../lib/uploadQueue";
 import { showToast, updateUploadSummary } from "../../../lib/toast";
 
-type Group = { id: string; name: string; created_at: string; is_owner: boolean };
+type Group = { id: string; name: string; created_at: string; is_owner: boolean; expires_at: string | null };
 type GroupMember = {
   user_id: string;
   display_name: string;
@@ -1070,6 +1070,19 @@ export default function GroupGalleryPage() {
   }
 
   const totalPhotos = overview.photo_count;
+  const [expiryClock, setExpiryClock] = useState<number | null>(null);
+  const expiryTime = group?.expires_at ? Date.parse(group.expires_at) : null;
+  useEffect(() => {
+    if (expiryTime === null) return;
+    const timer = window.setTimeout(() => {
+      setExpiryClock(Date.now());
+      setGroupPanelOpen(false);
+    }, Math.max(0, expiryTime - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [expiryTime]);
+  const expired = expiryTime !== null && expiryClock !== null && expiryClock >= expiryTime;
+  const remainingDays = expiryTime === null ? null : Math.max(1, Math.ceil((expiryTime - Date.now()) / 86_400_000));
+
   const processingCount = activePhotoIDs.size;
   const facesProcessing =
     processingCount > 0 || ["queued", "running"].includes(overview.recluster_status);
@@ -1163,7 +1176,7 @@ export default function GroupGalleryPage() {
       >
         <div className="group-page-navigation">
           <GroupPickerDrawer currentGroupID={group?.id} />
-          {group && (
+          {group && !expired && (
             <button
               ref={groupPanelTriggerRef}
               className="back-link group-panel-trigger"
@@ -1201,6 +1214,11 @@ export default function GroupGalleryPage() {
                 <Skeleton className="aspect-square rounded-[22px]" key={item} />
               ))}
             </div>
+          </div>
+        ) : expired ? (
+          <div className="gallery-empty" role="status">
+            <h2>This group has expired</h2>
+            <Link href="/groups">View your groups</Link>
           </div>
         ) : error ? (
           <div className="gallery-error" role="alert">
@@ -1369,7 +1387,17 @@ export default function GroupGalleryPage() {
                               </button>}
                             </div>
                             {groupNameError && <p className="group-name-error" role="alert">{groupNameError}</p>}
-                            <p>Members and sharing</p>
+                            <p>
+                              {remainingDays === null
+                                ? "No expiration"
+                                : `Expires in ${remainingDays} ${remainingDays === 1 ? "day" : "days"}`}
+                              {group.expires_at && (
+                                <>
+                                  <br />
+                                  <time dateTime={group.expires_at}>{new Date(group.expires_at).toLocaleString()}</time>
+                                </>
+                              )}
+                            </p>
                           </div>
                           <button
                             ref={groupPanelCloseRef}
