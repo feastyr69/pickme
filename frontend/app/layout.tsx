@@ -4,7 +4,6 @@ import "./group-ui.css";
 import "./loading.css";
 import "./logo.css";
 import ToastViewport from "../components/ToastViewport";
-import AppFooter from "../components/AppFooter";
 
 export const metadata: Metadata = {
   title: "pickME — Event photos together",
@@ -17,7 +16,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <div className="app-shell">
           {children}
-          <AppFooter />
         </div>
         <ToastViewport />
       </body>

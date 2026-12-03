@@ -1,7 +1,9 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import { LoadingLabel } from "../components/Loading";
+import styles from "./landing.module.css";
 import { supabase } from "../lib/supabase";
 
 export default function SignInPage() {
@@ -10,7 +12,7 @@ export default function SignInPage() {
   async function signIn() {
     if (signingIn) return;
     if (!supabase) {
-      setError("Add your Supabase URL and anon key to web/.env.local.");
+      setError("Sign-in is temporarily unavailable. Please try again later.");
       return;
     }
     setSigningIn(true);
@@ -35,43 +37,33 @@ export default function SignInPage() {
     }
   }
   return (
-    <main className="auth-shell">
-      <section className="auth-card">
-        <a className="brand" href="/">
-          pick<span>ME</span>
-        </a>
-        <p className="eyebrow">EVERY MOMENT, SHARED</p>
-        <h1>
-          Your event.
-          <br />
-          Every point of view.
-        </h1>
-        <p className="subtext">Bring everyone’s photos together in one place.</p>
+    <main className={styles.page}>
+      <section className={styles.hero} aria-labelledby="landing-title">
+        <a className="brand" href="/" aria-label="pickME">pick<span>ME</span></a>
+        <h1 id="landing-title">Everyone’s event photos, together.</h1>
+        <p className={styles.description}>
+          Bring everyone’s event photos into one shared album. Invite your group to add their shots,
+          find photos by face, and download the originals at full resolution.
+        </p>
         <button
-          className="google-button"
+          className={styles.google}
           onClick={() => void signIn()}
           type="button"
           disabled={signingIn}
           aria-busy={signingIn}
         >
-          {signingIn ? (
-            <LoadingLabel>Connecting to Google…</LoadingLabel>
-          ) : (
+          {signingIn ? <LoadingLabel>Connecting to Google…</LoadingLabel> : (
             <>
-              <span aria-hidden="true">G</span> Continue with Google
+              <Image src="/landing/google-g.png" width={20} height={20} alt="" unoptimized />
+              Continue with Google
             </>
           )}
         </button>
-        {error && <p className="error" role="alert">{error}</p>}
-        <p className="fine-print">Sign in to create a group or see the moments you’ve shared.</p>
+        {error && <p className={styles.error} role="alert">{error}</p>}
       </section>
-      <div className="photo-panel" aria-label="Colorful memory collage">
-        <div className="photo photo-one" />
-        <div className="photo photo-two" />
-        <div className="photo photo-three" />
-        <div className="photo-note">
-          good times, together <span>✳</span>
-        </div>
+
+      <div className={styles.portrait}>
+        <Image src="/pickme.png" width={1095} height={1365} sizes="(max-width: 599px) 100vw, min(88vw, 44svh, 640px)" alt="" />
       </div>
     </main>
   );
