@@ -1517,10 +1517,9 @@ export default function GroupGalleryPage() {
                     <AnimatePresence mode="wait" initial={false}>
                       <motion.svg className={faceSelectionMenuOpen ? undefined : "face-selection-mark"} key={faceSelectionMenuOpen ? "close" : "select"} viewBox="0 0 26 26" aria-hidden="true" initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.72, rotate: faceSelectionMenuOpen ? -35 : 35 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} exit={{ opacity: 0, scale: 0.72, rotate: faceSelectionMenuOpen ? 35 : -35 }} transition={{ duration: shouldReduceMotion ? 0.1 : 0.2, ease: [0.22, 1, 0.36, 1] }}>
                         {faceSelectionMenuOpen ? <path d="m7 7 12 12M19 7 7 19" /> : <>
-                          <path className="face-selection-mark-back" d="M10.5 3.75h7.75A2.75 2.75 0 0 1 21 6.5v8.75" />
-                          <rect className="face-selection-mark-front" x="4.25" y="8.25" width="13.5" height="14.25" rx="3.25" />
-                          <circle className="face-selection-mark-detail" cx="11" cy="13" r="1.7" />
-                          <path className="face-selection-mark-detail" d="M8.1 18.2c.55-1.35 1.5-2.05 2.9-2.05s2.35.7 2.9 2.05" />
+                          <path d="M10.5 3.75h7.75A2.75 2.75 0 0 1 21 6.5v8.75" />
+                          <rect x="4.25" y="8.25" width="13.5" height="14.25" rx="3.25" />
+                          <path d="m7.5 15 2.5 2.5 5-5" />
                         </>}
                       </motion.svg>
                     </AnimatePresence>
