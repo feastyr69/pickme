@@ -36,6 +36,110 @@
   text-decoration: none;
 }
 
+.app-shell {
+  min-height: 100vh;
+}
+
+.app-footer {
+  border-top: 1px solid rgb(28 28 30 / 7%);
+  background: color-mix(in srgb, var(--color-surface) 82%, var(--color-canvas));
+}
+
+.app-footer-inner {
+  display: grid;
+  width: calc(100% - 40px);
+  max-width: 1200px;
+  min-height: 96px;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px 18px;
+  margin: 0 auto;
+  padding: 12px 0;
+}
+
+.app-footer-tagline,
+.app-footer-copyright {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.app-footer-copyright {
+  text-align: left;
+}
+
+.app-footer-copy {
+  display: flex;
+  grid-column: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.app-footer-socials {
+  grid-column: 2;
+  justify-self: end;
+  align-self: center;
+}
+
+.app-footer-socials {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.app-footer-socials a {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--color-muted);
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    transform 150ms ease;
+}
+
+.app-footer-socials a:hover {
+  transform: translateY(-2px);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.app-footer-socials a:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.app-footer-socials svg {
+  display: block;
+  width: 19px;
+  height: 19px;
+}
+
+@media (max-width: 560px) {
+  .app-footer-inner {
+    width: calc(100% - 36px);
+    min-height: 88px;
+    gap: 6px 8px;
+  }
+
+  .app-footer-socials {
+    gap: 4px;
+  }
+
+  .app-footer-socials a {
+    width: 32px;
+    height: 36px;
+  }
+
+  .app-footer-copyright {
+    text-align: center;
+  }
+}
+
 .ios-signout {
   display: inline-flex;
   width: 110px;
@@ -224,6 +328,9 @@
   --color-coral-soft: #fff0ef;
   --color-amber: #c75e00;
   --color-amber-soft: #fff2e5;
+  --color-selection-brand: #19332a;
+  --color-selection-brand-soft: #e8f0eb;
+  --color-selection-brand-glow: rgb(25 51 42 / 22%);
   --color-plum: #584252;
   --color-success: #007aff;
   --color-success-soft: #eaf3ff;

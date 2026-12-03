@@ -22,7 +22,12 @@ import { loadUploads, removeUpload, saveUpload, StoredUpload } from "../../../li
 import { showToast, updateUploadSummary } from "../../../lib/toast";
 
 type Group = { id: string; name: string; created_at: string; is_owner: boolean };
-type GroupMember = { user_id: string; display_name: string; is_owner: boolean };
+type GroupMember = {
+  user_id: string;
+  display_name: string;
+  avatar_url: string;
+  is_owner: boolean;
+};
 type FaceGroup = {
   id: string;
   photo_count: number;
@@ -49,6 +54,7 @@ type UploadItem = {
   state: "queued" | "uploading" | "processing" | "done" | "error";
   message?: string;
 };
+type FaceClusterAction = "merge" | "remove";
 
 const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -152,6 +158,9 @@ export default function GroupGalleryPage() {
   const [faceGroupSelectionMode, setFaceGroupSelectionMode] = useState(false);
   const [selectedFaceGroupIDs, setSelectedFaceGroupIDs] = useState<string[]>([]);
   const [faceSelectionMenuOpen, setFaceSelectionMenuOpen] = useState(false);
+  const [faceClusterAction, setFaceClusterAction] = useState<FaceClusterAction | null>(null);
+  const [faceClusterActionBusy, setFaceClusterActionBusy] = useState(false);
+  const [faceClusterActionError, setFaceClusterActionError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [uploads, setUploads] = useState<UploadItem[]>([]);
@@ -174,6 +183,12 @@ export default function GroupGalleryPage() {
   const [previewDimensions, setPreviewDimensions] = useState<Record<string, [number, number]>>({});
   const groupPanelRef = useRef<HTMLElement>(null);
   const faceSelectionControlsRef = useRef<HTMLDivElement>(null);
+  const faceSelectionToggleRef = useRef<HTMLButtonElement>(null);
+  const faceActionTriggerRef = useRef<HTMLButtonElement>(null);
+  const faceActionDialogRef = useRef<HTMLElement>(null);
+  const faceActionCancelRef = useRef<HTMLButtonElement>(null);
+  const faceActionConfirmRef = useRef<HTMLButtonElement>(null);
+  const faceClusterActionBusyRef = useRef(false);
   const groupPanelCloseRef = useRef<HTMLButtonElement>(null);
   const groupPanelTriggerRef = useRef<HTMLButtonElement>(null);
   const uploadJobs = useRef<UploadItem[]>([]);
@@ -249,6 +264,7 @@ export default function GroupGalleryPage() {
     if (!faceGroupSelectionMode && !faceSelectionMenuOpen) return;
 
     function handleSelectionKeyDown(event: KeyboardEvent) {
+      if (faceClusterAction) return;
       if (event.key !== "Escape" || groupPanelOpen) return;
       event.preventDefault();
       closeFaceSelectionMenu();
@@ -256,6 +272,7 @@ export default function GroupGalleryPage() {
 
     function handleOutsidePointerDown(event: PointerEvent) {
       const target = event.target;
+      if (target instanceof Element && target.closest("#face-cluster-confirmation")) return;
       if (target instanceof Element && target.closest("#face-group-collection")) return;
       if (!faceSelectionControlsRef.current?.contains(target as Node)) closeFaceSelectionMenu();
     }
@@ -266,7 +283,55 @@ export default function GroupGalleryPage() {
       window.removeEventListener("keydown", handleSelectionKeyDown);
       document.removeEventListener("pointerdown", handleOutsidePointerDown);
     };
-  }, [faceGroupSelectionMode, faceSelectionMenuOpen, groupPanelOpen]);
+  }, [faceGroupSelectionMode, faceSelectionMenuOpen, groupPanelOpen, faceClusterAction]);
+
+  useEffect(() => {
+    if (!faceClusterAction) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    faceActionCancelRef.current?.focus();
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        if (!faceClusterActionBusyRef.current) setFaceClusterAction(null);
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const dialog = faceActionDialogRef.current;
+      if (!dialog) return;
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      if (focusable.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+      const returnTarget = faceActionTriggerRef.current;
+      if (returnTarget?.isConnected) returnTarget.focus();
+      else faceSelectionToggleRef.current?.focus();
+    };
+  }, [faceClusterAction]);
 
   useEffect(() => {
     if (!groupPanelOpen) return;
@@ -884,6 +949,64 @@ export default function GroupGalleryPage() {
     finishFaceGroupSelection();
   }
 
+  function openFaceClusterConfirmation(
+    action: FaceClusterAction,
+    trigger: HTMLButtonElement,
+  ) {
+    faceActionTriggerRef.current = trigger;
+    setFaceClusterActionError("");
+    setFaceClusterAction(action);
+  }
+
+  async function performFaceClusterAction() {
+    if (!faceClusterAction || faceClusterActionBusy || selectedFaceGroupIDs.length === 0) return;
+    if (faceClusterAction === "merge" && selectedFaceGroupIDs.length < 2) return;
+    if (processingCount > 0) {
+      setFaceClusterActionError("Wait for photo processing to finish before editing face groups.");
+      return;
+    }
+
+    faceClusterActionBusyRef.current = true;
+    setFaceClusterActionBusy(true);
+    setFaceClusterActionError("");
+    try {
+      if (!supabase) throw new Error("Supabase is not configured.");
+      const { data, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const token = data.session?.access_token;
+      if (!token) throw new Error("Sign in before editing face groups.");
+
+      const response = await fetch(
+        `${api}/api/groups/${encodeURIComponent(groupId)}/face-groups/${faceClusterAction}`,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ cluster_ids: selectedFaceGroupIDs }),
+        },
+      );
+      if (!response.ok) {
+        throw new Error((await response.text()) || `Could not ${faceClusterAction} face groups.`);
+      }
+
+      setFaceClusterAction(null);
+      setFaceClusterActionError("");
+      setFaceSelectionMenuOpen(false);
+      finishFaceGroupSelection();
+      void loadOverview().catch((failure: unknown) => {
+        const message =
+          failure instanceof Error ? failure.message : "Face groups changed but could not refresh.";
+        showToast(`Face groups changed, but the gallery could not refresh: ${message}`, "error");
+      });
+    } catch (failure) {
+      setFaceClusterActionError(
+        failure instanceof Error ? failure.message : `Could not ${faceClusterAction} face groups.`,
+      );
+    } finally {
+      faceClusterActionBusyRef.current = false;
+      setFaceClusterActionBusy(false);
+    }
+  }
+
   return (
     <main className="groups-shell ios-group-page">
       <GroupHeader href={`/groups?current=${encodeURIComponent(groupId)}`} onSignOut={signOut} />
@@ -1162,8 +1285,25 @@ export default function GroupGalleryPage() {
                             <li key={member.user_id}>
                               <div className="member-identity">
                                 <span className="member-avatar" aria-hidden="true">
-                                  {member.display_name?.trim().charAt(0).toUpperCase() ||
-                                    (member.is_owner ? "O" : "M")}
+                                  {member.avatar_url ? (
+                                    <img
+                                      src={member.avatar_url}
+                                      alt=""
+                                      referrerPolicy="no-referrer"
+                                      onError={() =>
+                                        setMembers((current) =>
+                                          current.map((item) =>
+                                            item.user_id === member.user_id
+                                              ? { ...item, avatar_url: "" }
+                                              : item,
+                                          ),
+                                        )
+                                      }
+                                    />
+                                  ) : (
+                                    member.display_name?.trim().charAt(0).toUpperCase() ||
+                                    (member.is_owner ? "O" : "M")
+                                  )}
                                 </span>
                                 <span className="member-copy">
                                   <span className="member-name">
@@ -1179,6 +1319,8 @@ export default function GroupGalleryPage() {
                                 <motion.button
                                   className="member-remove-button"
                                   type="button"
+                                  aria-label={`Remove ${member.display_name || "member"} from group`}
+                                  title="Remove member"
                                   disabled={memberBusy === member.user_id}
                                   aria-busy={memberBusy === member.user_id}
                                   onClick={() => void removeMember(member)}
@@ -1187,7 +1329,10 @@ export default function GroupGalleryPage() {
                                   {memberBusy === member.user_id ? (
                                     <LoadingLabel>Removing…</LoadingLabel>
                                   ) : (
-                                    "Remove"
+                                    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                      <path d="M10 17l5-5-5-5M15 12H3" />
+                                      <path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" />
+                                    </svg>
                                   )}
                                 </motion.button>
                               )}
@@ -1204,6 +1349,8 @@ export default function GroupGalleryPage() {
                             <button
                               className="group-drawer-delete-button"
                               type="button"
+                              aria-label="Delete group and its photos"
+                              title="Delete group"
                               disabled={deleting || uploading}
                               aria-busy={deleting}
                               onClick={() => void deleteGroup()}
@@ -1211,7 +1358,9 @@ export default function GroupGalleryPage() {
                               {deleting ? (
                                 <LoadingLabel>Deleting group…</LoadingLabel>
                               ) : (
-                                "Delete group"
+                                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6" />
+                                </svg>
                               )}
                             </button>
                             {deleteError && (
@@ -1222,6 +1371,98 @@ export default function GroupGalleryPage() {
                           </div>
                         )}
                       </motion.aside>
+                    </motion.div>
+                  )}
+                </AnimatePresence>,
+                document.body,
+              )}
+
+            {typeof document !== "undefined" &&
+              createPortal(
+                <AnimatePresence>
+                  {faceClusterAction && (
+                    <motion.div
+                      key="face-cluster-confirmation"
+                      id="face-cluster-confirmation"
+                      className="face-cluster-confirm-backdrop"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: shouldReduceMotion ? 0 : 0.16 }}
+                      onMouseDown={(event) => {
+                        if (
+                          event.target === event.currentTarget &&
+                          !faceClusterActionBusyRef.current
+                        ) {
+                          setFaceClusterAction(null);
+                          setFaceClusterActionError("");
+                        }
+                      }}
+                    >
+                      <motion.section
+                        ref={faceActionDialogRef}
+                        className="face-cluster-confirm-dialog"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="face-cluster-confirm-title"
+                        aria-describedby="face-cluster-confirm-description"
+                        tabIndex={-1}
+                        initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.97 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }}
+                        transition={{ duration: shouldReduceMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+                      >
+                        <p className="face-cluster-confirm-eyebrow">
+                          {faceClusterAction === "merge" ? "COMBINE FACE GROUPS" : "REMOVE FACE DATA"}
+                        </p>
+                        <h2 id="face-cluster-confirm-title">
+                          {faceClusterAction === "merge"
+                            ? `Merge ${selectedFaceGroupIDs.length} face groups?`
+                            : `Remove ${selectedFaceGroupIDs.length} face ${selectedFaceGroupIDs.length === 1 ? "group" : "groups"}?`}
+                        </h2>
+                        <p id="face-cluster-confirm-description">
+                          {faceClusterAction === "merge"
+                            ? "The selected groups become one. The first selected group is kept, and future clustering preserves the merge. Photos are not deleted."
+                            : "This permanently removes the selected groups’ face detections and face data. Their photos remain in All Photos. This can’t be undone."}
+                        </p>
+                        {faceClusterActionError && (
+                          <p className="face-cluster-confirm-error" role="alert">
+                            {faceClusterActionError}
+                          </p>
+                        )}
+                        <div className="face-cluster-confirm-actions">
+                          <button
+                            ref={faceActionCancelRef}
+                            className="face-cluster-confirm-cancel"
+                            type="button"
+                            disabled={faceClusterActionBusy}
+                            onClick={() => {
+                              setFaceClusterAction(null);
+                              setFaceClusterActionError("");
+                            }}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            ref={faceActionConfirmRef}
+                            className={`face-cluster-confirm-submit${faceClusterAction === "remove" ? " is-destructive" : ""}`}
+                            type="button"
+                            disabled={faceClusterActionBusy}
+                            aria-busy={faceClusterActionBusy}
+                            onClick={() => void performFaceClusterAction()}
+                          >
+                            {faceClusterActionBusy ? (
+                              <LoadingLabel>
+                                {faceClusterAction === "merge" ? "Merging…" : "Removing…"}
+                              </LoadingLabel>
+                            ) : faceClusterAction === "merge" ? (
+                              "Merge groups"
+                            ) : (
+                              "Remove groups"
+                            )}
+                          </button>
+                        </div>
+                      </motion.section>
                     </motion.div>
                   )}
                 </AnimatePresence>,
@@ -1265,7 +1506,7 @@ export default function GroupGalleryPage() {
                   <svg className="face-selection-filter-defs" aria-hidden="true" focusable="false">
                     <defs><filter id="face-selection-goo"><feGaussianBlur in="SourceGraphic" stdDeviation="5" result="blur" /><feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -8" result="goo" /><feComposite in="SourceGraphic" in2="goo" operator="atop" /></filter></defs>
                   </svg>
-                  <button className={`face-selection-toggle${faceSelectionMenuOpen ? " is-open" : ""}`} type="button" aria-label={faceSelectionMenuOpen ? "Close face selection options" : "Open face selection options"} title={faceSelectionMenuOpen ? "Close" : "Selection options"} aria-expanded={faceSelectionMenuOpen} aria-controls="face-selection-menu" onClick={() => {
+                  <button ref={faceSelectionToggleRef} className={`face-selection-toggle${faceSelectionMenuOpen ? " is-open" : ""}`} type="button" aria-label={faceSelectionMenuOpen ? "Close face selection options" : "Open face selection options"} title={faceSelectionMenuOpen ? "Close" : "Selection options"} aria-expanded={faceSelectionMenuOpen} aria-controls="face-selection-menu" onClick={() => {
                     if (faceSelectionMenuOpen) closeFaceSelectionMenu();
                     else {
                       setSelectedFaceGroupIDs([]);
@@ -1273,12 +1514,14 @@ export default function GroupGalleryPage() {
                       setFaceSelectionMenuOpen(true);
                     }
                   }}>
-                    <AnimatePresence initial={false}>
-                      {!faceSelectionMenuOpen && <motion.span layoutId="face-selection-goo-shape" className="face-selection-goo-trigger" transition={shouldReduceMotion ? { duration: 0.12 } : { type: "spring", stiffness: 420, damping: 30 }} aria-hidden="true" />}
-                    </AnimatePresence>
                     <AnimatePresence mode="wait" initial={false}>
-                      <motion.svg key={faceSelectionMenuOpen ? "close" : "select"} viewBox="0 0 24 24" aria-hidden="true" initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.72, rotate: faceSelectionMenuOpen ? -35 : 35 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} exit={{ opacity: 0, scale: 0.72, rotate: faceSelectionMenuOpen ? 35 : -35 }} transition={{ duration: shouldReduceMotion ? 0.1 : 0.2, ease: [0.22, 1, 0.36, 1] }}>
-                        {faceSelectionMenuOpen ? <path d="m6 6 12 12M18 6 6 18" /> : <><path d="M5 7h14M5 12h14M5 17h14" /><circle cx="8" cy="7" r="1" fill="currentColor" /><circle cx="16" cy="12" r="1" fill="currentColor" /><circle cx="10" cy="17" r="1" fill="currentColor" /></>}
+                      <motion.svg className={faceSelectionMenuOpen ? undefined : "face-selection-mark"} key={faceSelectionMenuOpen ? "close" : "select"} viewBox="0 0 26 26" aria-hidden="true" initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.72, rotate: faceSelectionMenuOpen ? -35 : 35 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} exit={{ opacity: 0, scale: 0.72, rotate: faceSelectionMenuOpen ? 35 : -35 }} transition={{ duration: shouldReduceMotion ? 0.1 : 0.2, ease: [0.22, 1, 0.36, 1] }}>
+                        {faceSelectionMenuOpen ? <path d="m7 7 12 12M19 7 7 19" /> : <>
+                          <path className="face-selection-mark-back" d="M10.5 3.75h7.75A2.75 2.75 0 0 1 21 6.5v8.75" />
+                          <rect className="face-selection-mark-front" x="4.25" y="8.25" width="13.5" height="14.25" rx="3.25" />
+                          <circle className="face-selection-mark-detail" cx="11" cy="13" r="1.7" />
+                          <path className="face-selection-mark-detail" d="M8.1 18.2c.55-1.35 1.5-2.05 2.9-2.05s2.35.7 2.9 2.05" />
+                        </>}
                       </motion.svg>
                     </AnimatePresence>
                   </button>
@@ -1294,18 +1537,34 @@ export default function GroupGalleryPage() {
                         exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92, y: -4 }}
                         transition={shouldReduceMotion ? { duration: 0.12 } : { type: "spring", stiffness: 440, damping: 28, mass: 0.75 }}
                       >
-                        <motion.span layoutId="face-selection-goo-shape" className="face-selection-goo-panel" transition={shouldReduceMotion ? { duration: 0.12 } : { type: "spring", stiffness: 420, damping: 30 }} aria-hidden="true" />
+                        <span className="face-selection-goo-panel" aria-hidden="true" />
                         <button className="face-selection-menu-item" type="button" onClick={() => { setFaceGroupSelectionMode(true); setSelectedFaceGroupIDs(overview.face_groups.map((face) => face.id)); }}>
                           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 9.5 17 19 7" /></svg><span>Select all</span>
                         </button>
                         <button className="face-selection-menu-item" type="button" disabled={selectedFaceGroupIDs.length === 0} onClick={() => { setFaceGroupSelectionMode(true); setSelectedFaceGroupIDs([]); }}>
                           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M8 7V5h8v2m-9 0 1 13h8l1-13" /></svg><span>Clear selection</span>
                         </button>
-                        <button className="face-selection-menu-item face-selection-menu-group-start" type="button" disabled title="Coming soon">
-                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h4a5 5 0 0 1 5 5v5M17 17h-4a5 5 0 0 1-5-5V7" /></svg><span>Merge</span><span className="face-selection-menu-hint">Soon</span>
+                        <button
+                          className="face-selection-menu-item face-selection-menu-group-start"
+                          type="button"
+                          disabled={selectedFaceGroupIDs.length < 2 || processingCount > 0}
+                          title={processingCount > 0 ? "Wait for photo processing to finish" : undefined}
+                          onClick={(event) => openFaceClusterConfirmation("merge", event.currentTarget)}
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h4a5 5 0 0 1 5 5v5M17 17h-4a5 5 0 0 1-5-5V7" /></svg>
+                          <span>Merge</span>
+                          {selectedFaceGroupIDs.length > 1 && <span className="face-selection-menu-hint">{selectedFaceGroupIDs.length}</span>}
                         </button>
-                        <button className="face-selection-menu-item is-destructive" type="button" disabled title="Coming soon">
-                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg><span>Delete</span><span className="face-selection-menu-hint">Soon</span>
+                        <button
+                          className="face-selection-menu-item is-destructive"
+                          type="button"
+                          disabled={selectedFaceGroupIDs.length === 0 || processingCount > 0}
+                          title={processingCount > 0 ? "Wait for photo processing to finish" : undefined}
+                          onClick={(event) => openFaceClusterConfirmation("remove", event.currentTarget)}
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+                          <span>Remove</span>
+                          {selectedFaceGroupIDs.length > 0 && <span className="face-selection-menu-hint">{selectedFaceGroupIDs.length}</span>}
                         </button>
                         <div className="face-selection-menu-count" role="status" aria-live="polite">{selectedFaceGroupIDs.length} selected</div>
                       </motion.div>
@@ -1331,17 +1590,30 @@ export default function GroupGalleryPage() {
                 },
               }}
             >
-              {overview.face_groups.map((face) => {
+              {overview.face_groups.map((face, faceIndex) => {
                 const [width = 0, height = 0] = previewDimensions[face.id] ?? [];
                 const imageStyle = getFaceCoverStyle(face.bbox, width, height);
                 const selected = selectedFaceGroupSet.has(face.id);
+                const faceBlobClipPath = getFaceBlobClipPath(face.id);
                 const faceLabel = `${face.photo_count} ${face.photo_count === 1 ? "photo" : "photos"} with this face`;
                 const faceGroupHref = `/groups/${encodeURIComponent(groupId)}/gallery/${encodeURIComponent(face.id)}`;
                 const faceCardContent = (
-                  <div className="face-cover-shell">
+                  <div
+                    className="face-cover-shell"
+                    style={{ "--face-blob-clip": faceBlobClipPath } as CSSProperties}
+                  >
+                    <motion.span
+                      className="face-selection-outline"
+                      aria-hidden="true"
+                      initial={false}
+                      animate={selected ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.88 }}
+                      transition={shouldReduceMotion
+                        ? { duration: 0 }
+                        : { type: "spring", stiffness: 420, damping: 28, mass: 0.55 }}
+                    />
                     <div
                       className="collection-cover face-cover"
-                      style={{ clipPath: getFaceBlobClipPath(face.id) }}
+                      style={{ clipPath: faceBlobClipPath }}
                     >
                       <img
                         src={face.preview_url}
@@ -1357,25 +1629,9 @@ export default function GroupGalleryPage() {
                         style={imageStyle}
                       />
                     </div>
-                    <span className="face-photo-sticker" aria-hidden="true">
-                      {face.photo_count} {face.photo_count === 1 ? "photo" : "photos"}
-                    </span>
-                    {faceGroupSelectionMode && (
-                      <span
-                        className={`face-select-indicator${selected ? " is-selected" : ""}`}
-                        aria-hidden="true"
-                      >
-                        {selected && (
-                          <svg viewBox="0 0 20 20" fill="none">
-                            <path
-                              d="m4.5 10 3.7 3.7 7.3-7.4"
-                              stroke="currentColor"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth="2"
-                            />
-                          </svg>
-                        )}
+                    {!faceGroupSelectionMode && (
+                      <span className="face-photo-sticker" aria-hidden="true">
+                        {face.photo_count} {face.photo_count === 1 ? "photo" : "photos"}
                       </span>
                     )}
                   </div>
@@ -1409,30 +1665,31 @@ export default function GroupGalleryPage() {
                           }
                     }
                     whileTap={
-                      shouldReduceMotion
+                      shouldReduceMotion || faceGroupSelectionMode
                         ? undefined
                         : {
-                            scale: faceGroupSelectionMode ? 0.98 : 0.965,
+                            scale: 0.965,
                             transition: { type: "spring", stiffness: 500, damping: 28 },
                           }
                     }
                   >
                     <motion.div
                       className="face-group-select-motion"
-                      animate={
-                        selected && !shouldReduceMotion ? { rotate: [-0.8, 0.8] } : { rotate: 0 }
-                      }
+                      animate={{
+                        rotate: faceGroupSelectionMode && !shouldReduceMotion ? [-0.7, 0.7] : 0,
+                      }}
                       transition={
-                        selected && !shouldReduceMotion
+                        faceGroupSelectionMode && !shouldReduceMotion
                           ? {
                               rotate: {
-                                duration: 0.18,
+                                duration: 0.2,
                                 ease: "easeInOut",
                                 repeat: Infinity,
                                 repeatType: "mirror",
+                                delay: (faceIndex % 5) * 0.055,
                               },
                             }
-                          : { rotate: { duration: 0.16, ease: [0.22, 1, 0.36, 1] } }
+                          : { rotate: { type: "spring", stiffness: 420, damping: 30 } }
                       }
                     >
                       {faceGroupSelectionMode ? (

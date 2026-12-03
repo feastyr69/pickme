@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -18,6 +18,31 @@ type Photo = {
   created_at: string;
 };
 type GroupAccess = { id: string; is_owner: boolean };
+type FaceGroup = { id: string; preview_url: string; bbox: number[] };
+
+function faceImageStyle(bbox: number[], width: number, height: number): CSSProperties | undefined {
+  if (bbox.length !== 4 || !bbox.every(Number.isFinite) || width <= 0 || height <= 0) return;
+  const [x1Raw, y1Raw, x2Raw, y2Raw] = bbox;
+  const x1 = Math.max(0, Math.min(width, x1Raw));
+  const y1 = Math.max(0, Math.min(height, y1Raw));
+  const x2 = Math.max(0, Math.min(width, x2Raw));
+  const y2 = Math.max(0, Math.min(height, y2Raw));
+  if (x2 <= x1 || y2 <= y1) return;
+  const aspect = width / height;
+  const baseW = Math.max(1, aspect) * 100;
+  const baseH = Math.max(1, 1 / aspect) * 100;
+  const zoom = Math.max(1, Math.min(4, Math.min(78 / (((x2 - x1) / width) * baseW), 78 / (((y2 - y1) / height) * baseH))));
+  const renderedW = baseW * zoom;
+  const renderedH = baseH * zoom;
+  return {
+    position: "absolute",
+    width: `${renderedW}%`,
+    height: `${renderedH}%`,
+    left: `${Math.max(100 - renderedW, Math.min(0, 50 - (((x1 + x2) / 2 / width) * renderedW)))}%`,
+    top: `${Math.max(100 - renderedH, Math.min(0, 50 - (((y1 + y2) / 2 / height) * renderedH)))}%`,
+    objectFit: "fill",
+  };
+}
 
 const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 
@@ -27,6 +52,9 @@ export default function CollectionGalleryPage() {
   const shouldReduceMotion = useReducedMotion();
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [title, setTitle] = useState("Photo collection");
+  const [facePreview, setFacePreview] = useState("");
+  const [faceBounds, setFaceBounds] = useState<number[]>([]);
+  const [faceDimensions, setFaceDimensions] = useState<[number, number]>([0, 0]);
   const [activePhoto, setActivePhoto] = useState<Photo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -76,6 +104,21 @@ export default function CollectionGalleryPage() {
       setIsOwner(currentGroup.is_owner);
       const results = (await response.json()) as Photo[];
       setPhotos(results);
+      if (!["all", "no-faces", "unprocessed", "unsure"].includes(collectionId)) {
+        const faceResponse = await fetch(
+          `${api}/api/groups/${encodeURIComponent(groupId)}/face-groups`,
+          { headers: { Authorization: `Bearer ${token}` }, signal },
+        );
+        if (faceResponse.ok) {
+          const faceGroups = (await faceResponse.json()) as { face_groups: FaceGroup[] };
+          const selectedFace = faceGroups.face_groups.find((face) => face.id === collectionId);
+          setFacePreview(selectedFace?.preview_url ?? "");
+          setFaceBounds(selectedFace?.bbox ?? []);
+        }
+      } else {
+        setFacePreview("");
+        setFaceBounds([]);
+      }
       if (collectionId === "all") setTitle("All photos");
       else if (collectionId === "no-faces") setTitle("No faces");
       else if (collectionId === "unprocessed") setTitle("Unprocessed");
@@ -221,41 +264,34 @@ export default function CollectionGalleryPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: shouldReduceMotion ? 0 : 0.4, ease: [0.22, 1, 0.36, 1] }}
         >
-          <div>
+          <div className="ios-gallery-heading-main">
             <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.14em] text-[var(--color-muted)]">
               Photo collection
             </p>
-            <h1
-              id="gallery-title"
-              className="max-w-[800px] break-words text-[clamp(2.35rem,7vw,4rem)] font-bold leading-[1.04] tracking-[-0.065em]"
-            >
-              {title}
-            </h1>
+            <div className="ios-gallery-title-row">
+              <h1
+                id="gallery-title"
+                className="min-w-0 flex-1 break-words text-[clamp(2.15rem,6.4vw,3.7rem)] font-bold leading-[1.04] tracking-[-0.065em]"
+              >
+                {title}
+              </h1>
+              {facePreview && (
+                <span className="ios-gallery-face-blob" role="img" aria-label="Selected face">
+                  <img
+                    src={facePreview}
+                    alt=""
+                    onLoad={(event) => setFaceDimensions([event.currentTarget.naturalWidth, event.currentTarget.naturalHeight])}
+                    style={faceImageStyle(faceBounds, faceDimensions[0], faceDimensions[1])}
+                  />
+                </span>
+              )}
+            </div>
             {!loading && !error && (
               <p className="mt-3 text-[15px] font-medium text-[var(--color-muted)]">
                 {photos.length} {photos.length === 1 ? "photo" : "photos"}
               </p>
             )}
           </div>
-          {!loading && !error && photos.length > 0 && (
-            <span className="inline-flex min-h-10 w-fit items-center gap-2 rounded-full border border-black/[0.045] bg-white px-4 text-[13px] font-medium text-[var(--color-muted)] shadow-sm">
-              <svg
-                aria-hidden="true"
-                className="size-4 text-[var(--color-primary)]"
-                viewBox="0 0 20 20"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <rect x="3" y="3" width="14" height="14" rx="3" />
-                <circle cx="7" cy="7" r="1.2" />
-                <path d="m4 15 4-4 2.5 2.5 2-2L16 15" />
-              </svg>
-              Shared moments
-            </span>
-          )}
         </motion.div>
         {loading ? (
           <div

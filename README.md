@@ -140,6 +140,8 @@ Ensure the `groups` table includes the `owner_id` column before running the API.
 
 After creating the existing `groups` table, apply `server/migrations/005_group_sharing.sql` to add group membership and expiring invitation-token storage, then apply `server/migrations/006_recoverable_invite_tokens.sql` and `server/migrations/007_photo_upload_sessions.sql`. The backend keeps a hash for invite validation and stores the active token in plaintext so owners can copy the same link again. Existing hash-only links remain valid until expiry but cannot be copied again. Existing groups remain owned by their current owners and need no backfill. The `005`, `006`, and `007` down migrations refuse to discard active data.
 
+After the face-cluster schema from migrations `003` and `004` is installed, apply `server/migrations/008_manual_face_cluster_merges.sql`. It adds the manual-merge marker used to preserve owner-merged face groups during later reclustering. Deploy the updated API to all instances and drain older workers before exposing the frontend actions; older reclustering code does not preserve manual merges. The down migration refuses to discard manual merge state.
+
 The face worker writes one row per detected face to `face_embeddings` using `photo_id`, `group_id`, `bbox integer[]`, and `embedding vector(512)`. Migration `003_face_clusters.sql` adds its `cluster_id` link and creates `face_clusters`; migration `004_face_group_search_index.sql` supports exact nearest-face matching within each group. A processed photo with no embedding rows appears under **No faces**. Photos present before that migration are marked **Unprocessed** and are not automatically reprocessed. The extractor's detection score is not stored.
 
 ### Run the backend
@@ -176,6 +178,8 @@ Set `FACE_EXTRACTOR_URL` to the extractor's base URL if it is not reachable at `
 | `POST` | `/api/uploads/complete` | Implemented | Save uploaded photo metadata and enqueue processing |
 | `GET` | `/api/groups/{id}/photos` | Implemented | List a group's photos |
 | `GET` | `/api/groups/{id}/face-groups` | Implemented | List face collections, no-face/unprocessed counts, and active processing IDs |
+| `POST` | `/api/groups/{id}/face-groups/merge` | Implemented | Merge selected face groups while retaining the first selected group |
+| `POST` | `/api/groups/{id}/face-groups/remove` | Implemented | Remove selected face detections without deleting photos |
 | `GET` | `/api/groups/{id}/face-groups/{clusterID}/photos` | Implemented | List photos containing a face in that group |
 | `GET` | `/api/groups/{id}/no-face-photos` | Implemented | List processed photos without detected faces |
 | `GET` | `/api/groups/{id}/unprocessed-photos` | Implemented | List photos not run through the new face grouping flow |

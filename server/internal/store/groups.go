@@ -21,6 +21,7 @@ type Group struct {
 type GroupMember struct {
 	UserID      string `json:"user_id"`
 	DisplayName string `json:"display_name"`
+	AvatarURL   string `json:"avatar_url"`
 	IsOwner     bool   `json:"is_owner"`
 }
 
@@ -124,7 +125,7 @@ func (s *GroupStore) UserCanAccessGroup(ctx context.Context, userID, groupID str
 }
 
 func (s *GroupStore) ListGroupMembers(ctx context.Context, groupID string) ([]GroupMember, error) {
-	cacheKey := "groups:members:" + groupID
+	cacheKey := "groups:members:v2:" + groupID
 	var cached []GroupMember
 	if s.Cache.Get(cacheKey, &cached) {
 		return cached, nil
@@ -140,6 +141,10 @@ func (s *GroupStore) ListGroupMembers(ctx context.Context, groupID string) ([]Gr
 					NULLIF(BTRIM(u.raw_user_meta_data->>'family_name'), '')
 				)), ''),
 				''
+			), COALESCE(
+				NULLIF(BTRIM(u.raw_user_meta_data->>'avatar_url'), ''),
+				NULLIF(BTRIM(u.raw_user_meta_data->>'picture'), ''),
+				''
 			), TRUE
 		FROM groups g JOIN auth.users u ON u.id = g.owner_id
 		WHERE g.id = $1
@@ -154,10 +159,14 @@ func (s *GroupStore) ListGroupMembers(ctx context.Context, groupID string) ([]Gr
 					NULLIF(BTRIM(u.raw_user_meta_data->>'family_name'), '')
 				)), ''),
 				''
+			), COALESCE(
+				NULLIF(BTRIM(u.raw_user_meta_data->>'avatar_url'), ''),
+				NULLIF(BTRIM(u.raw_user_meta_data->>'picture'), ''),
+				''
 			), FALSE
 		FROM group_members gm JOIN auth.users u ON u.id = gm.user_id
 		WHERE gm.group_id = $1
-		ORDER BY 3 DESC, 2
+		ORDER BY 4 DESC, 2
 	`, groupID)
 	if err != nil {
 		return nil, fmt.Errorf("list group members: %w", err)
@@ -167,7 +176,7 @@ func (s *GroupStore) ListGroupMembers(ctx context.Context, groupID string) ([]Gr
 	members := make([]GroupMember, 0)
 	for rows.Next() {
 		var member GroupMember
-		if err := rows.Scan(&member.UserID, &member.DisplayName, &member.IsOwner); err != nil {
+		if err := rows.Scan(&member.UserID, &member.DisplayName, &member.AvatarURL, &member.IsOwner); err != nil {
 			return nil, fmt.Errorf("scan group member: %w", err)
 		}
 		members = append(members, member)
