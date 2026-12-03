@@ -107,12 +107,31 @@
     padding-bottom: 28px;
   }
 
+  .hero h1 {
+    font-size: clamp(2rem, calc(0.625rem + 7vw), 3.25rem);
+  }
+
   .portrait {
     flex: 1 0 96px;
     align-self: center;
     width: 100%;
     height: auto;
     max-height: calc(100vw * 1365 / 1095);
+  }
+}
+
+@media (min-width: 391px) and (max-width: 599px) and (min-height: 700px) {
+  .hero:has(> :global(#landing-title)) h1 {
+    font-size: clamp(2.33rem, calc(21.4vw - 46.2px), 3.25rem);
+  }
+
+  .hero:has(> :global(#landing-title)) .description {
+    font-size: clamp(0.875rem, calc(4vw - 1.6px), 1rem);
+  }
+
+  .hero:has(> :global(#landing-title)) .google {
+    width: min(100%, clamp(224px, calc(48vw + 36.8px), 248px));
+    min-height: clamp(44px, calc(8vw + 12.8px), 48px);
   }
 }
 
