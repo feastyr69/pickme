@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -210,6 +211,25 @@ func (s *PhotoStore) ListPhotosByGroup(ctx context.Context, groupID string) ([]P
 		WHERE group_id = $1
 		ORDER BY created_at DESC, id DESC
 	`, groupID)
+}
+
+func (s *PhotoStore) ListPhotosByIDsForGroup(ctx context.Context, groupID string, photoIDs []string) ([]Photo, error) {
+	if len(photoIDs) == 0 {
+		return []Photo{}, nil
+	}
+	args := make([]any, 0, len(photoIDs)+1)
+	args = append(args, groupID)
+	placeholders := make([]string, 0, len(photoIDs))
+	for i, photoID := range photoIDs {
+		args = append(args, photoID)
+		placeholders = append(placeholders, fmt.Sprintf("$%d", i+2))
+	}
+	query := fmt.Sprintf(`
+		SELECT id, group_id, thumb_url, preview_url, original_key, status, created_at
+		FROM photos
+		WHERE group_id = $1 AND id IN (%s)
+	`, strings.Join(placeholders, ", "))
+	return s.listPhotos(ctx, query, args...)
 }
 
 // ListPhotosByGroupFresh bypasses the read cache for destructive cleanup paths.

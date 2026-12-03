@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"path"
@@ -113,6 +114,17 @@ func (s *DualStorage) PresignOriginalDownload(ctx context.Context, originalKey, 
 		return "", fmt.Errorf("presign original download: %w", err)
 	}
 	return presigned.URL, nil
+}
+
+func (s *DualStorage) GetOriginal(ctx context.Context, originalKey string) (io.ReadCloser, error) {
+	object, err := s.b2Client.GetObject(ctx, &s3.GetObjectInput{
+		Bucket: aws.String(s.b2Bucket),
+		Key:    aws.String(originalKey),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("get original object: %w", err)
+	}
+	return object.Body, nil
 }
 
 func (s *DualStorage) PublicImageURLs(groupID, photoID string) (thumbURL, previewURL string) {

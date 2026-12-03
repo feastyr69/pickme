@@ -1,9 +1,14 @@
 package handlers
 
 import (
+	"archive/zip"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
+	"log"
 	"net/http"
+	"path"
 	"strings"
 	"time"
 
@@ -52,6 +57,10 @@ type completeRequest struct {
 
 type faceClusterSelectionRequest struct {
 	ClusterIDs []string `json:"cluster_ids"`
+}
+
+type photoZipRequest struct {
+	PhotoIDs []string `json:"photo_ids"`
 }
 
 type groupPhotoResponse struct {
@@ -470,6 +479,103 @@ func (h *UploadHandler) DownloadOriginal(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"download_url": url})
+}
+
+func (h *UploadHandler) DownloadPhotosZip(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	groupID, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		http.Error(w, "Invalid group ID", http.StatusBadRequest)
+		return
+	}
+	var req photoZipRequest
+	if err := decodeJSON(w, r, &req); err != nil || len(req.PhotoIDs) < 2 {
+		http.Error(w, "Select at least two photos", http.StatusBadRequest)
+		return
+	}
+
+	photoIDs := make([]string, 0, len(req.PhotoIDs))
+	seen := make(map[string]struct{}, len(req.PhotoIDs))
+	for _, rawID := range req.PhotoIDs {
+		photoID, err := uuid.Parse(rawID)
+		if err != nil {
+			http.Error(w, "Invalid photo ID", http.StatusBadRequest)
+			return
+		}
+		id := photoID.String()
+		if _, exists := seen[id]; exists {
+			http.Error(w, "Duplicate photo ID", http.StatusBadRequest)
+			return
+		}
+		seen[id] = struct{}{}
+		photoIDs = append(photoIDs, id)
+	}
+
+	allowed, err := h.Groups.UserCanAccessGroup(r.Context(), userID, groupID.String())
+	if err != nil {
+		http.Error(w, "Failed to verify group access", http.StatusInternalServerError)
+		return
+	}
+	if !allowed {
+		http.NotFound(w, r)
+		return
+	}
+	photos, err := h.Photos.ListPhotosByIDsForGroup(r.Context(), groupID.String(), photoIDs)
+	if err != nil {
+		http.Error(w, "Failed to fetch selected photos", http.StatusInternalServerError)
+		return
+	}
+	if len(photos) != len(photoIDs) {
+		http.NotFound(w, r)
+		return
+	}
+	for _, photo := range photos {
+		if !h.Storage.ValidOriginalKey(groupID.String(), photo.ID, photo.OriginalKey) {
+			http.Error(w, "A selected photo has invalid storage metadata", http.StatusInternalServerError)
+			return
+		}
+	}
+
+	var archive *zip.Writer
+	started := false
+	for _, photo := range photos {
+		body, err := h.Storage.GetOriginal(r.Context(), photo.OriginalKey)
+		if err != nil {
+			if !started {
+				http.Error(w, "Could not read a selected photo", http.StatusBadGateway)
+			} else {
+				log.Printf("stream ZIP download for group %s: read photo %s: %v", groupID, photo.ID, err)
+			}
+			return
+		}
+		if !started {
+			w.Header().Set("Content-Type", "application/zip")
+			w.Header().Set("Content-Disposition", `attachment; filename="pickme-photos.zip"`)
+			w.Header().Set("Cache-Control", "no-store")
+			archive = zip.NewWriter(w)
+		}
+		entryName := fmt.Sprintf("pickme-%s%s", photo.ID, path.Ext(photo.OriginalKey))
+		entry, createErr := archive.Create(entryName)
+		if createErr != nil {
+			_ = body.Close()
+			log.Printf("stream ZIP download for group %s: create entry %s: %v", groupID, photo.ID, createErr)
+			return
+		}
+		started = true
+		_, copyErr := io.Copy(entry, body)
+		closeErr := body.Close()
+		if copyErr != nil || closeErr != nil {
+			log.Printf("stream ZIP download for group %s: copy photo %s: %v", groupID, photo.ID, errors.Join(copyErr, closeErr))
+			return
+		}
+	}
+	if err := archive.Close(); err != nil {
+		log.Printf("stream ZIP download for group %s: finalize archive: %v", groupID, err)
+	}
 }
 
 func (h *UploadHandler) DeletePhoto(w http.ResponseWriter, r *http.Request) {

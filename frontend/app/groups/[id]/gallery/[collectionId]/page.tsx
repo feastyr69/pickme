@@ -265,8 +265,50 @@ export default function CollectionGalleryPage() {
     setDeleteError("");
   }
 
-  async function downloadSelectedPhoto() {
-    if (selectedPhotos.length === 1) await downloadOriginal(selectedPhotos[0]);
+  async function downloadSelectedPhotos() {
+    if (selectedPhotos.length === 1) {
+      await downloadOriginal(selectedPhotos[0]);
+      return;
+    }
+    if (selectedPhotos.length < 2) return;
+
+    setDownloading(true);
+    setDownloadError("");
+    try {
+      const { data, error: sessionError } = await supabase!.auth.getSession();
+      if (sessionError) throw sessionError;
+      const token = data.session?.access_token;
+      if (!token) throw new Error("Sign in to download these photos.");
+      const response = await fetch(
+        `${api}/api/groups/${encodeURIComponent(groupId)}/photos/download-zip`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ photo_ids: selectedPhotos.map((photo) => photo.id) }),
+        },
+      );
+      if (!response.ok)
+        throw new Error((await response.text()) || "Could not download these photos.");
+
+      const archive = await response.blob();
+      const url = URL.createObjectURL(archive);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "pickme-photos.zip";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (downloadFailure) {
+      setDownloadError(
+        downloadFailure instanceof Error ? downloadFailure.message : "Could not download these photos.",
+      );
+    } finally {
+      setDownloading(false);
+    }
   }
 
   async function deleteSelectedPhotos() {
@@ -470,12 +512,12 @@ export default function CollectionGalleryPage() {
                   <button
                     className="ios-gallery-selection-menu-item"
                     type="button"
-                    onClick={() => void downloadSelectedPhoto()}
-                    disabled={selectedPhotos.length !== 1 || downloading || deleting}
-                    title={selectedPhotos.length > 1 ? "ZIP download is coming soon" : undefined}
+                    onClick={() => void downloadSelectedPhotos()}
+                    disabled={selectedPhotos.length === 0 || downloading || deleting}
+                    aria-busy={downloading}
                   >
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3" /></svg>
-                    <span>{selectedPhotos.length > 1 ? "Download as ZIP" : "Download"}</span>
+                    <span>{downloading ? "Preparing…" : selectedPhotos.length > 1 ? "Download as ZIP" : "Download"}</span>
                   </button>
                   {isOwner && (
                     <button
@@ -489,6 +531,7 @@ export default function CollectionGalleryPage() {
                       <span>{deleting ? "Deleting…" : "Delete"}</span>
                     </button>
                   )}
+                  {downloadError && <p className="ios-gallery-selection-error" role="alert">{downloadError}</p>}
                   {deleteError && <p className="ios-gallery-selection-error" role="alert">{deleteError}</p>}
                 </motion.div>
               )}
