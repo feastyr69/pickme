@@ -15,7 +15,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import GroupHeader from "../../../components/GroupHeader";
 import GroupPickerDrawer from "../../../components/GroupPickerDrawer";
-import { LoadingLabel, Skeleton } from "../../../components/Loading";
+import { LoadingLabel, Skeleton, Spinner } from "../../../components/Loading";
 import { supabase } from "../../../lib/supabase";
 import { uploadPhoto } from "../../../lib/uploadPhoto";
 import { loadUploads, removeUpload, saveUpload, StoredUpload } from "../../../lib/uploadQueue";
@@ -161,6 +161,7 @@ export default function GroupGalleryPage() {
   const [faceClusterAction, setFaceClusterAction] = useState<FaceClusterAction | null>(null);
   const [faceClusterActionBusy, setFaceClusterActionBusy] = useState(false);
   const [faceClusterActionError, setFaceClusterActionError] = useState("");
+  const [groupDeleteConfirmOpen, setGroupDeleteConfirmOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [uploads, setUploads] = useState<UploadItem[]>([]);
@@ -189,6 +190,10 @@ export default function GroupGalleryPage() {
   const faceActionCancelRef = useRef<HTMLButtonElement>(null);
   const faceActionConfirmRef = useRef<HTMLButtonElement>(null);
   const faceClusterActionBusyRef = useRef(false);
+  const groupDeleteBusyRef = useRef(false);
+  const groupDeleteTriggerRef = useRef<HTMLButtonElement>(null);
+  const groupDeleteDialogRef = useRef<HTMLElement>(null);
+  const groupDeleteCancelRef = useRef<HTMLButtonElement>(null);
   const groupPanelCloseRef = useRef<HTMLButtonElement>(null);
   const groupPanelTriggerRef = useRef<HTMLButtonElement>(null);
   const uploadJobs = useRef<UploadItem[]>([]);
@@ -334,6 +339,59 @@ export default function GroupGalleryPage() {
   }, [faceClusterAction]);
 
   useEffect(() => {
+    if (!groupDeleteConfirmOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    groupDeleteCancelRef.current?.focus();
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        if (!groupDeleteBusyRef.current) setGroupDeleteConfirmOpen(false);
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const dialog = groupDeleteDialogRef.current;
+      if (!dialog) return;
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      if (focusable.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      } else if (
+        document.activeElement === dialog ||
+        !dialog.contains(document.activeElement)
+      ) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+      const returnTarget = groupDeleteTriggerRef.current;
+      if (returnTarget?.isConnected) returnTarget.focus();
+    };
+  }, [groupDeleteConfirmOpen]);
+
+  useEffect(() => {
     if (!groupPanelOpen) return;
 
     const previousOverflow = document.body.style.overflow;
@@ -342,11 +400,13 @@ export default function GroupGalleryPage() {
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
+        if (document.getElementById("group-delete-confirmation")) return;
         event.preventDefault();
         setGroupPanelOpen(false);
         return;
       }
       if (event.key !== "Tab") return;
+      if (document.getElementById("group-delete-confirmation")) return;
 
       const panel = groupPanelRef.current;
       if (!panel) return;
@@ -802,12 +862,8 @@ export default function GroupGalleryPage() {
   }
 
   async function deleteGroup() {
-    if (
-      !group ||
-      !window.confirm(`Delete “${group.name}” and all its photos? This cannot be undone.`)
-    ) {
-      return;
-    }
+    if (!group) return;
+    groupDeleteBusyRef.current = true;
     setDeleting(true);
     setDeleteError("");
     try {
@@ -829,6 +885,7 @@ export default function GroupGalleryPage() {
         deleteFailure instanceof Error ? deleteFailure.message : "Could not delete this group.",
       );
     } finally {
+      groupDeleteBusyRef.current = false;
       setDeleting(false);
     }
   }
@@ -1347,16 +1404,20 @@ export default function GroupGalleryPage() {
                               <p>Delete this group and its photos permanently.</p>
                             </div>
                             <button
+                              ref={groupDeleteTriggerRef}
                               className="group-drawer-delete-button"
                               type="button"
-                              aria-label="Delete group and its photos"
-                              title="Delete group"
+                              aria-label={deleting ? "Deleting group" : "Delete group and its photos"}
+                              title={deleting ? "Deleting group" : "Delete group"}
                               disabled={deleting || uploading}
                               aria-busy={deleting}
-                              onClick={() => void deleteGroup()}
+                              onClick={() => {
+                                setDeleteError("");
+                                setGroupDeleteConfirmOpen(true);
+                              }}
                             >
                               {deleting ? (
-                                <LoadingLabel>Deleting group…</LoadingLabel>
+                                <Spinner />
                               ) : (
                                 <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                                   <path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6" />
@@ -1460,6 +1521,76 @@ export default function GroupGalleryPage() {
                             ) : (
                               "Remove groups"
                             )}
+                          </button>
+                        </div>
+                      </motion.section>
+                    </motion.div>
+                  )}
+                </AnimatePresence>,
+                document.body,
+              )}
+
+            {typeof document !== "undefined" &&
+              createPortal(
+                <AnimatePresence>
+                  {groupDeleteConfirmOpen && group && (
+                    <motion.div
+                      key="group-delete-confirmation"
+                      id="group-delete-confirmation"
+                      className="face-cluster-confirm-backdrop"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: shouldReduceMotion ? 0 : 0.16 }}
+                      onMouseDown={(event) => {
+                        if (event.target === event.currentTarget && !groupDeleteBusyRef.current) {
+                          setGroupDeleteConfirmOpen(false);
+                        }
+                      }}
+                    >
+                      <motion.section
+                        ref={groupDeleteDialogRef}
+                        className="face-cluster-confirm-dialog"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="group-delete-confirm-title"
+                        aria-describedby="group-delete-confirm-description"
+                        tabIndex={-1}
+                        initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.97 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }}
+                        transition={{ duration: shouldReduceMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+                      >
+                        <p className="face-cluster-confirm-eyebrow">DELETE GROUP</p>
+                        <h2 id="group-delete-confirm-title">
+                          Delete “{group.name}” and its photos?
+                        </h2>
+                        <p id="group-delete-confirm-description">
+                          This permanently deletes the group and all of its photos. This action can’t be undone.
+                        </p>
+                        {deleteError && (
+                          <p className="face-cluster-confirm-error" role="alert">
+                            {deleteError}
+                          </p>
+                        )}
+                        <div className="face-cluster-confirm-actions">
+                          <button
+                            ref={groupDeleteCancelRef}
+                            className="face-cluster-confirm-cancel"
+                            type="button"
+                            disabled={deleting}
+                            onClick={() => setGroupDeleteConfirmOpen(false)}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            className="face-cluster-confirm-submit is-destructive"
+                            type="button"
+                            disabled={deleting}
+                            aria-busy={deleting}
+                            onClick={() => void deleteGroup()}
+                          >
+                            {deleting ? <LoadingLabel>Deleting group…</LoadingLabel> : "Delete group"}
                           </button>
                         </div>
                       </motion.section>
