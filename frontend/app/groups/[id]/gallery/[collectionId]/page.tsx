@@ -63,6 +63,10 @@ export default function CollectionGalleryPage() {
   const [downloading, setDownloading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [isOwner, setIsOwner] = useState(false);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectionMenuOpen, setSelectionMenuOpen] = useState(false);
+  const [selectedPhotoIDs, setSelectedPhotoIDs] = useState<Set<string>>(() => new Set());
+  const selectionControlsRef = useRef<HTMLDivElement>(null);
   const downloadButtonRef = useRef<HTMLButtonElement>(null);
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -144,6 +148,28 @@ export default function CollectionGalleryPage() {
   }, [load]);
 
   useEffect(() => {
+    if (!selectionMenuOpen) return;
+    function closeOnOutsideClick(event: MouseEvent) {
+      if (
+        event.target instanceof Element &&
+        !event.target.closest(".ios-photo-tile") &&
+        !selectionControlsRef.current?.contains(event.target)
+      ) {
+        stopPhotoSelection();
+      }
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") stopPhotoSelection();
+    }
+    document.addEventListener("mousedown", closeOnOutsideClick);
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("mousedown", closeOnOutsideClick);
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [selectionMenuOpen]);
+
+  useEffect(() => {
     if (!activePhoto) return;
     const previousFocus = document.activeElement;
     closeButtonRef.current?.focus();
@@ -216,6 +242,68 @@ export default function CollectionGalleryPage() {
       setActivePhoto(null);
     } catch (failure) {
       setDeleteError(failure instanceof Error ? failure.message : "Could not delete this photo.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  const selectedPhotos = photos.filter((photo) => selectedPhotoIDs.has(photo.id));
+
+  function togglePhotoSelection(photoID: string) {
+    setSelectedPhotoIDs((current) => {
+      const next = new Set(current);
+      if (next.has(photoID)) next.delete(photoID);
+      else next.add(photoID);
+      return next;
+    });
+  }
+
+  function stopPhotoSelection() {
+    setSelectionMode(false);
+    setSelectionMenuOpen(false);
+    setSelectedPhotoIDs(new Set());
+    setDeleteError("");
+  }
+
+  async function downloadSelectedPhoto() {
+    if (selectedPhotos.length === 1) await downloadOriginal(selectedPhotos[0]);
+  }
+
+  async function deleteSelectedPhotos() {
+    if (!isOwner || selectedPhotos.length === 0) return;
+    const count = selectedPhotos.length;
+    if (!window.confirm(`Delete ${count} selected ${count === 1 ? "photo" : "photos"} permanently? This cannot be undone.`)) return;
+
+    setDeleting(true);
+    setDeleteError("");
+    const deletedIDs: string[] = [];
+    const failedIDs: string[] = [];
+    try {
+      const { data, error: sessionError } = await supabase!.auth.getSession();
+      if (sessionError) throw sessionError;
+      const token = data.session?.access_token;
+      if (!token) throw new Error("Sign in to delete these photos.");
+      for (const photo of selectedPhotos) {
+        try {
+          const response = await fetch(`${api}/api/photos/${encodeURIComponent(photo.id)}`, {
+            method: "DELETE",
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (!response.ok) throw new Error((await response.text()) || "Could not delete photo.");
+          deletedIDs.push(photo.id);
+        } catch {
+          failedIDs.push(photo.id);
+        }
+      }
+      setPhotos((current) => current.filter((photo) => !deletedIDs.includes(photo.id)));
+      setSelectedPhotoIDs(new Set(failedIDs));
+      if (failedIDs.length) {
+        setDeleteError(`${deletedIDs.length} deleted. ${failedIDs.length} could not be deleted; try again.`);
+      } else {
+        stopPhotoSelection();
+      }
+    } catch (failure) {
+      setDeleteError(failure instanceof Error ? failure.message : "Could not delete selected photos.");
     } finally {
       setDeleting(false);
     }
@@ -306,6 +394,99 @@ export default function CollectionGalleryPage() {
             )}
           </div>
         </motion.div>
+        {!loading && !error && photos.length > 0 && (
+          <div className="ios-gallery-selection-controls" ref={selectionControlsRef}>
+            <svg className="ios-gallery-selection-filter" aria-hidden="true" focusable="false">
+              <defs>
+                <filter id="gallery-selection-goo">
+                  <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="blur" />
+                  <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -8" result="goo" />
+                  <feComposite in="SourceGraphic" in2="goo" operator="atop" />
+                </filter>
+              </defs>
+            </svg>
+            <button
+              className={`ios-gallery-selection-toggle${selectionMenuOpen ? " is-open" : ""}`}
+              type="button"
+              aria-label={selectionMenuOpen ? "Close photo selection" : "Select photos"}
+              aria-expanded={selectionMenuOpen}
+              aria-controls="ios-gallery-selection-menu"
+              onClick={() => {
+                if (selectionMenuOpen) stopPhotoSelection();
+                else {
+                  setSelectedPhotoIDs(new Set());
+                  setDeleteError("");
+                  setSelectionMode(true);
+                  setSelectionMenuOpen(true);
+                }
+              }}
+            >
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.svg
+                  key={selectionMenuOpen ? "close" : "select"}
+                  viewBox="0 0 26 26"
+                  aria-hidden="true"
+                  initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.72, rotate: selectionMenuOpen ? -35 : 35 }}
+                  animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                  exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.72, rotate: selectionMenuOpen ? 35 : -35 }}
+                  transition={{ duration: shouldReduceMotion ? 0.1 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  {selectionMenuOpen ? <path d="m7 7 12 12M19 7 7 19" /> : <>
+                    <path d="M10.5 3.75h7.75A2.75 2.75 0 0 1 21 6.5v8.75" />
+                    <rect x="4.25" y="8.25" width="13.5" height="14.25" rx="3.25" />
+                    <path d="m7.5 15 2.5 2.5 5-5" />
+                  </>}
+                </motion.svg>
+              </AnimatePresence>
+            </button>
+            <AnimatePresence>
+              {selectionMenuOpen && (
+                <motion.div
+                  id="ios-gallery-selection-menu"
+                  className="ios-gallery-selection-menu"
+                  role="group"
+                  aria-label="Photo selection actions"
+                  initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.84, y: -8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92, y: -4 }}
+                  transition={shouldReduceMotion ? { duration: 0.12 } : { type: "spring", stiffness: 440, damping: 28, mass: 0.75 }}
+                >
+                  <span className="ios-gallery-selection-goo-panel" aria-hidden="true" />
+                  <div className="ios-gallery-selection-menu-heading">
+                    <span>Select photos</span>
+                    <span>{selectedPhotos.length} selected</span>
+                  </div>
+                  <button
+                    className="ios-gallery-selection-menu-item"
+                    type="button"
+                    onClick={() => void downloadSelectedPhoto()}
+                    disabled={selectedPhotos.length !== 1 || downloading || deleting}
+                    title={selectedPhotos.length > 1 ? "ZIP download is coming soon" : undefined}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3" /></svg>
+                    <span>{selectedPhotos.length > 1 ? "Download as ZIP" : "Download"}</span>
+                  </button>
+                  {isOwner && (
+                    <button
+                      className="ios-gallery-selection-menu-item is-destructive"
+                      type="button"
+                      onClick={() => void deleteSelectedPhotos()}
+                      disabled={selectedPhotos.length === 0 || deleting || downloading}
+                      aria-busy={deleting}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+                      <span>{deleting ? "Deleting…" : "Delete"}</span>
+                    </button>
+                  )}
+                  {deleteError && <p className="ios-gallery-selection-error" role="alert">{deleteError}</p>}
+                  <button className="ios-gallery-selection-done" type="button" onClick={stopPhotoSelection} disabled={deleting}>
+                    Done
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        )}
         {loading ? (
           <div
             className="ios-photo-loading grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4"
@@ -395,13 +576,15 @@ export default function CollectionGalleryPage() {
               return (
                 <motion.button
                   layoutId={`photo-preview-${photo.id}`}
-                  className="ios-photo-tile group relative block aspect-square w-full overflow-hidden rounded-[18px] bg-[var(--color-surface-raised)] text-left shadow-[var(--shadow-elevation-2)] outline-none focus-visible:ring-4 focus-visible:ring-[var(--color-primary)]/35 sm:rounded-[22px]"
+                  className={`ios-photo-tile group relative block aspect-square w-full overflow-hidden rounded-[18px] bg-[var(--color-surface-raised)] text-left shadow-[var(--shadow-elevation-2)] outline-none focus-visible:ring-4 focus-visible:ring-[var(--color-primary)]/35 sm:rounded-[22px]${selectionMode ? " is-selectable" : ""}${selectedPhotoIDs.has(photo.id) ? " is-selected" : ""}`}
                   key={photo.id}
                   type="button"
                   onClick={() => {
-                    setActivePhoto(photo);
+                    if (selectionMode) togglePhotoSelection(photo.id);
+                    else setActivePhoto(photo);
                   }}
-                  aria-label="View photo"
+                  aria-pressed={selectionMode ? selectedPhotoIDs.has(photo.id) : undefined}
+                  aria-label={selectionMode ? `${selectedPhotoIDs.has(photo.id) ? "Deselect" : "Select"} photo` : "View photo"}
                   variants={{
                     hidden: { opacity: 0, scale: shouldReduceMotion ? 1 : 0.97 },
                     show: { opacity: 1, scale: 1 },
@@ -410,6 +593,11 @@ export default function CollectionGalleryPage() {
                   whileHover={shouldReduceMotion ? undefined : { y: -2 }}
                   whileTap={shouldReduceMotion ? undefined : { scale: 0.985 }}
                 >
+                  {selectionMode && (
+                    <span className="ios-photo-selection-mark" aria-hidden="true">
+                      <svg viewBox="0 0 20 20"><path d="m4 10 4 4 8-8" /></svg>
+                    </span>
+                  )}
                   <motion.img
                     layoutId={`photo-preview-image-${photo.id}`}
                     className="ios-photo-image absolute inset-0 size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.035]"
