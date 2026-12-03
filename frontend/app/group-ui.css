@@ -399,6 +399,10 @@
   color: var(--color-danger);
 }
 
+.ios-group-page .face-selection-menu-item.is-destructive:hover:not(:disabled) {
+  background: var(--color-danger-soft);
+}
+
 .ios-group-page .face-selection-menu-hint {
   margin-left: auto;
   color: var(--color-muted);
@@ -413,6 +417,112 @@
 .ios-group-page .face-selection-menu-item:focus-visible {
   outline: 3px solid var(--color-primary);
   outline-offset: 2px;
+}
+
+.face-cluster-confirm-backdrop {
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: max(20px, env(safe-area-inset-top)) 18px max(20px, env(safe-area-inset-bottom));
+  background: var(--color-scrim);
+  backdrop-filter: blur(4px);
+}
+
+.face-cluster-confirm-dialog {
+  width: min(100%, 430px);
+  padding: 26px;
+  border: 1px solid var(--color-border);
+  border-radius: 24px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 24px 70px rgb(28 28 30 / 24%);
+}
+
+.face-cluster-confirm-eyebrow {
+  margin: 0 0 9px;
+  color: var(--color-muted);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+}
+
+.face-cluster-confirm-dialog h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+}
+
+.face-cluster-confirm-dialog > p:not(.face-cluster-confirm-eyebrow):not(.face-cluster-confirm-error) {
+  margin: 12px 0 0;
+  color: var(--color-muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.face-cluster-confirm-error {
+  margin: 14px 0 0;
+  padding: 11px 13px;
+  border: 1px solid var(--color-danger-border);
+  border-radius: 12px;
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.face-cluster-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.face-cluster-confirm-actions button {
+  min-height: 46px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 13px;
+  font-size: 14px;
+  font-weight: 700;
+  transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+
+.face-cluster-confirm-cancel {
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.face-cluster-confirm-submit {
+  border-color: var(--color-primary) !important;
+  background: var(--color-primary);
+  color: white;
+}
+
+.face-cluster-confirm-submit:hover:not(:disabled) {
+  background: var(--color-primary-pressed);
+}
+
+.face-cluster-confirm-submit.is-destructive {
+  border-color: var(--color-danger) !important;
+  background: var(--color-danger);
+}
+
+.face-cluster-confirm-submit.is-destructive:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-danger) 86%, black);
+}
+
+.face-cluster-confirm-actions button:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+.face-cluster-confirm-actions button:disabled {
+  cursor: wait;
+  opacity: 0.62;
 }
 
 .ios-group-page .face-selection-toggle:active {

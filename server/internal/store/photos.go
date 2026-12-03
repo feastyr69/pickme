@@ -13,6 +13,9 @@ import (
 )
 
 var ErrPhotoNotFound = errors.New("photo not found")
+var ErrFaceClusterSelectionInvalid = errors.New("invalid face cluster selection")
+var ErrFaceClusterNotFound = errors.New("face cluster not found")
+var ErrFaceClustersProcessing = errors.New("photos are still processing")
 
 const (
 	PhotoStatusPending     = "pending"
@@ -281,6 +284,143 @@ func (s *PhotoStore) DeletePhotoForUser(ctx context.Context, photoID, userID str
 	return true, nil
 }
 
+func (s *PhotoStore) MergeFaceClusters(ctx context.Context, groupID string, clusterIDs []string) error {
+	if err := validateFaceClusterSelection(clusterIDs, 2); err != nil {
+		return err
+	}
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin face cluster merge: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	if err := lockFaceClusterMutation(ctx, tx, groupID); err != nil {
+		return err
+	}
+	if err := validateFaceClustersInGroup(ctx, tx, groupID, clusterIDs); err != nil {
+		return err
+	}
+
+	targetID := clusterIDs[0]
+	if _, err := tx.Exec(ctx, `UPDATE face_clusters SET is_manual = TRUE WHERE group_id = $1 AND id::text = $2`, groupID, targetID); err != nil {
+		return fmt.Errorf("mark merged face cluster as manual: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE face_embeddings
+		SET cluster_id = $2
+		WHERE group_id = $1 AND cluster_id::text = ANY($3::text[])
+	`, groupID, targetID, clusterIDs[1:]); err != nil {
+		return fmt.Errorf("move face detections into merged cluster: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM face_clusters
+		WHERE group_id = $1 AND id::text = ANY($2::text[])
+	`, groupID, clusterIDs[1:]); err != nil {
+		return fmt.Errorf("remove merged source clusters: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit face cluster merge: %w", err)
+	}
+	s.Cache.Clear()
+	return nil
+}
+
+func (s *PhotoStore) RemoveFaceClusters(ctx context.Context, groupID string, clusterIDs []string) error {
+	if err := validateFaceClusterSelection(clusterIDs, 1); err != nil {
+		return err
+	}
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin face cluster removal: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	if err := lockFaceClusterMutation(ctx, tx, groupID); err != nil {
+		return err
+	}
+	if err := validateFaceClustersInGroup(ctx, tx, groupID, clusterIDs); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM face_embeddings
+		WHERE group_id = $1 AND cluster_id::text = ANY($2::text[])
+	`, groupID, clusterIDs); err != nil {
+		return fmt.Errorf("remove face detections: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM face_clusters
+		WHERE group_id = $1 AND id::text = ANY($2::text[])
+	`, groupID, clusterIDs); err != nil {
+		return fmt.Errorf("remove face clusters: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit face cluster removal: %w", err)
+	}
+	s.Cache.Clear()
+	return nil
+}
+
+func validateFaceClusterSelection(clusterIDs []string, minimum int) error {
+	if len(clusterIDs) < minimum {
+		return ErrFaceClusterSelectionInvalid
+	}
+	seen := make(map[string]struct{}, len(clusterIDs))
+	for _, clusterID := range clusterIDs {
+		if clusterID == "" {
+			return ErrFaceClusterSelectionInvalid
+		}
+		if _, exists := seen[clusterID]; exists {
+			return ErrFaceClusterSelectionInvalid
+		}
+		seen[clusterID] = struct{}{}
+	}
+	return nil
+}
+
+func lockFaceClusterMutation(ctx context.Context, tx pgx.Tx, groupID string) error {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, groupID); err != nil {
+		return fmt.Errorf("lock group face clusters: %w", err)
+	}
+	var active bool
+	if err := tx.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM photos WHERE group_id = $1 AND status IN ($2, $3)
+		)
+	`, groupID, PhotoStatusPending, PhotoStatusProcessing).Scan(&active); err != nil {
+		return fmt.Errorf("check group photo processing: %w", err)
+	}
+	if active {
+		return ErrFaceClustersProcessing
+	}
+	return nil
+}
+
+func validateFaceClustersInGroup(ctx context.Context, tx pgx.Tx, groupID string, clusterIDs []string) error {
+	rows, err := tx.Query(ctx, `
+		SELECT id::text FROM face_clusters
+		WHERE group_id = $1 AND id::text = ANY($2::text[])
+		FOR UPDATE
+	`, groupID, clusterIDs)
+	if err != nil {
+		return fmt.Errorf("validate selected face clusters: %w", err)
+	}
+	defer rows.Close()
+	count := 0
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return fmt.Errorf("scan selected face cluster: %w", err)
+		}
+		count++
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("iterate selected face clusters: %w", err)
+	}
+	rows.Close()
+	if count != len(clusterIDs) {
+		return ErrFaceClusterNotFound
+	}
+	return nil
+}
+
 func (s *PhotoStore) FaceGroupOverview(ctx context.Context, groupID string) (*FaceGroupOverview, error) {
 	cacheKey := "photos:overview:" + groupID
 	var cached FaceGroupOverview
@@ -540,11 +680,15 @@ func (s *PhotoStore) ReplaceFaceEmbeddings(ctx context.Context, photoID, groupID
 type storedFace struct {
 	id        string
 	photoID   string
+	clusterID string
+	manual    bool
 	bbox      []int32
 	embedding []float32
 }
 
 type rebuiltCluster struct {
+	id          string
+	manual      bool
 	faceIndexes []int
 	photoIDs    map[string]struct{}
 }
@@ -568,9 +712,12 @@ func (s *PhotoStore) ReclusterGroup(ctx context.Context, groupID string, thresho
 		return errors.New("photos are still processing")
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT id::text, photo_id::text, bbox, embedding
-		FROM face_embeddings WHERE group_id = $1
-		ORDER BY photo_id, bbox[1], bbox[2], bbox[3], bbox[4], id
+		SELECT fe.id::text, fe.photo_id::text, COALESCE(fe.cluster_id::text, ''),
+			COALESCE(fc.is_manual, FALSE), fe.bbox, fe.embedding
+		FROM face_embeddings fe
+		LEFT JOIN face_clusters fc ON fc.id = fe.cluster_id
+		WHERE fe.group_id = $1
+		ORDER BY fe.photo_id, fe.bbox[1], fe.bbox[2], fe.bbox[3], fe.bbox[4], fe.id
 	`, groupID)
 	if err != nil {
 		return fmt.Errorf("load face embeddings: %w", err)
@@ -579,7 +726,7 @@ func (s *PhotoStore) ReclusterGroup(ctx context.Context, groupID string, thresho
 	for rows.Next() {
 		var face storedFace
 		var vector pgvector.Vector
-		if err := rows.Scan(&face.id, &face.photoID, &face.bbox, &vector); err != nil {
+		if err := rows.Scan(&face.id, &face.photoID, &face.clusterID, &face.manual, &face.bbox, &vector); err != nil {
 			rows.Close()
 			return fmt.Errorf("scan face embedding: %w", err)
 		}
@@ -593,16 +740,24 @@ func (s *PhotoStore) ReclusterGroup(ctx context.Context, groupID string, thresho
 	rows.Close()
 
 	clusters := deterministicFaceClusters(faces, threshold)
-	if _, err := tx.Exec(ctx, `UPDATE face_embeddings SET cluster_id = NULL WHERE group_id = $1`, groupID); err != nil {
+	if _, err := tx.Exec(ctx, `
+		UPDATE face_embeddings fe SET cluster_id = NULL
+		FROM face_clusters fc
+		WHERE fe.group_id = $1 AND fc.id = fe.cluster_id AND NOT fc.is_manual
+	`, groupID); err != nil {
 		return fmt.Errorf("detach old face clusters: %w", err)
 	}
-	if _, err := tx.Exec(ctx, `DELETE FROM face_clusters WHERE group_id = $1`, groupID); err != nil {
+	if _, err := tx.Exec(ctx, `DELETE FROM face_clusters WHERE group_id = $1 AND NOT is_manual`, groupID); err != nil {
 		return fmt.Errorf("remove old face clusters: %w", err)
 	}
 	for _, cluster := range clusters {
-		var clusterID string
-		if err := tx.QueryRow(ctx, `INSERT INTO face_clusters (group_id) VALUES ($1) RETURNING id`, groupID).Scan(&clusterID); err != nil {
-			return fmt.Errorf("create rebuilt face cluster: %w", err)
+		clusterID := cluster.id
+		if clusterID == "" {
+			if err := tx.QueryRow(ctx, `
+				INSERT INTO face_clusters (group_id, is_manual) VALUES ($1, FALSE) RETURNING id::text
+			`, groupID).Scan(&clusterID); err != nil {
+				return fmt.Errorf("create rebuilt face cluster: %w", err)
+			}
 		}
 		for _, faceIndex := range cluster.faceIndexes {
 			if _, err := tx.Exec(ctx, `UPDATE face_embeddings SET cluster_id = $2 WHERE id = $1`, faces[faceIndex].id, clusterID); err != nil {
@@ -619,7 +774,26 @@ func (s *PhotoStore) ReclusterGroup(ctx context.Context, groupID string, thresho
 
 func deterministicFaceClusters(faces []storedFace, threshold float64) []rebuiltCluster {
 	clusters := make([]rebuiltCluster, 0, len(faces))
+	manualClusterIndexes := make(map[string]int)
 	for faceIndex, face := range faces {
+		if !face.manual || face.clusterID == "" {
+			continue
+		}
+		clusterIndex, exists := manualClusterIndexes[face.clusterID]
+		if !exists {
+			clusterIndex = len(clusters)
+			manualClusterIndexes[face.clusterID] = clusterIndex
+			clusters = append(clusters, rebuiltCluster{
+				id: face.clusterID, manual: true, photoIDs: make(map[string]struct{}),
+			})
+		}
+		clusters[clusterIndex].faceIndexes = append(clusters[clusterIndex].faceIndexes, faceIndex)
+		clusters[clusterIndex].photoIDs[face.photoID] = struct{}{}
+	}
+	for faceIndex, face := range faces {
+		if face.manual && face.clusterID != "" {
+			continue
+		}
 		bestCluster := -1
 		bestScore := -1.0
 		for clusterIndex, cluster := range clusters {

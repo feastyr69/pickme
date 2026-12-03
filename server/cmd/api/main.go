@@ -92,6 +92,8 @@ func main() {
 	mux.Handle("POST /api/uploads/complete", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.CompleteUpload)))
 	mux.Handle("GET /api/groups/{id}/photos", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.ListGroupPhotos)))
 	mux.Handle("GET /api/groups/{id}/face-groups", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.ListFaceGroups)))
+	mux.Handle("POST /api/groups/{id}/face-groups/merge", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.MergeFaceGroups)))
+	mux.Handle("POST /api/groups/{id}/face-groups/remove", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.RemoveFaceGroups)))
 	mux.Handle("POST /api/groups/{id}/recluster", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.ReclusterFaceGroups)))
 	mux.Handle("GET /api/groups/{id}/face-groups/{clusterID}/photos", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.ListFaceClusterPhotos)))
 	mux.Handle("GET /api/groups/{id}/no-face-photos", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.ListNoFacePhotos)))

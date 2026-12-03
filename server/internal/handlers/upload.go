@@ -50,6 +50,10 @@ type completeRequest struct {
 	OriginalKey string `json:"original_key"`
 }
 
+type faceClusterSelectionRequest struct {
+	ClusterIDs []string `json:"cluster_ids"`
+}
+
 type groupPhotoResponse struct {
 	ID         string    `json:"id"`
 	GroupID    string    `json:"group_id"`
@@ -223,6 +227,89 @@ func (h *UploadHandler) ReclusterFaceGroups(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	writeJSON(w, http.StatusAccepted, map[string]string{"status": h.WorkerPool.ReclusterStatus(groupID)})
+}
+
+func (h *UploadHandler) MergeFaceGroups(w http.ResponseWriter, r *http.Request) {
+	h.mutateFaceGroups(w, r, true)
+}
+
+func (h *UploadHandler) RemoveFaceGroups(w http.ResponseWriter, r *http.Request) {
+	h.mutateFaceGroups(w, r, false)
+}
+
+func (h *UploadHandler) mutateFaceGroups(w http.ResponseWriter, r *http.Request, merge bool) {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	groupID, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		http.Error(w, "Invalid group ID", http.StatusBadRequest)
+		return
+	}
+	owned, err := h.Groups.UserOwnsGroup(r.Context(), userID, groupID.String())
+	if err != nil {
+		http.Error(w, "Failed to verify group", http.StatusInternalServerError)
+		return
+	}
+	if !owned {
+		http.NotFound(w, r)
+		return
+	}
+
+	var req faceClusterSelectionRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		http.Error(w, "Invalid JSON payload", http.StatusBadRequest)
+		return
+	}
+	minimum := 1
+	if merge {
+		minimum = 2
+	}
+	if len(req.ClusterIDs) < minimum {
+		http.Error(w, "Invalid face cluster selection", http.StatusBadRequest)
+		return
+	}
+	clusterIDs := make([]string, len(req.ClusterIDs))
+	seen := make(map[string]struct{}, len(req.ClusterIDs))
+	for index, rawID := range req.ClusterIDs {
+		clusterID, err := uuid.Parse(rawID)
+		if err != nil {
+			http.Error(w, "Invalid face cluster ID", http.StatusBadRequest)
+			return
+		}
+		clusterIDs[index] = clusterID.String()
+		if _, exists := seen[clusterIDs[index]]; exists {
+			http.Error(w, "Face cluster IDs must be unique", http.StatusBadRequest)
+			return
+		}
+		seen[clusterIDs[index]] = struct{}{}
+	}
+
+	if merge {
+		err = h.Photos.MergeFaceClusters(r.Context(), groupID.String(), clusterIDs)
+	} else {
+		err = h.Photos.RemoveFaceClusters(r.Context(), groupID.String(), clusterIDs)
+	}
+	if err != nil {
+		switch {
+		case errors.Is(err, store.ErrFaceClusterSelectionInvalid):
+			http.Error(w, "Invalid face cluster selection", http.StatusBadRequest)
+		case errors.Is(err, store.ErrFaceClusterNotFound):
+			http.Error(w, "One or more face groups could not be found", http.StatusNotFound)
+		case errors.Is(err, store.ErrFaceClustersProcessing):
+			http.Error(w, "Wait for photo processing to finish before editing face groups", http.StatusConflict)
+		default:
+			action := "remove"
+			if merge {
+				action = "merge"
+			}
+			http.Error(w, "Failed to "+action+" face groups", http.StatusInternalServerError)
+		}
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *UploadHandler) ListFaceClusterPhotos(w http.ResponseWriter, r *http.Request) {
