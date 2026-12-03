@@ -267,7 +267,7 @@
 .ios-gallery-selection-actions button:hover:not(:disabled) {
   transform: translateY(-1px);
   border-color: rgb(20 30 26 / 16%);
-  background: #f8f9f8;
+  background: var(--color-surface-raised);
 }
 
 .ios-gallery-select-trigger svg,
@@ -1458,7 +1458,7 @@
   border-radius: 26px 0 0 26px;
   background: var(--color-surface);
   color: var(--color-ink);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--font-body);
   font-synthesis: none;
   box-shadow: var(--shadow-group-drawer);
   overscroll-behavior: contain;
@@ -2195,4 +2195,25 @@
     scroll-behavior: auto !important;
     transition: none !important;
   }
+}
+
+.ios-group-page :is(h1, h2, h3),
+.ios-gallery-page :is(h1, h2, h3),
+.group-picker-panel :is(h1, h2, h3),
+.group-drawer-panel :is(h2, h3),
+.face-cluster-confirm-dialog h2 {
+  font-family: var(--font-heading);
+}
+
+.group-picker-panel,
+.group-drawer-panel,
+.face-cluster-confirm-dialog {
+  background: var(--color-canvas);
+  font-family: var(--font-body);
+}
+
+.group-picker-create,
+.group-drawer-panel .group-drawer-actions,
+.group-drawer-panel .member-list li {
+  background: var(--color-surface);
 }

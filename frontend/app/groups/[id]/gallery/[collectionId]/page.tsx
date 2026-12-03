@@ -369,7 +369,7 @@ export default function CollectionGalleryPage() {
             href={`/groups/${encodeURIComponent(groupId)}`}
           >
             <span
-              className="grid size-8 place-items-center rounded-full bg-white text-[var(--color-muted)] shadow-sm"
+              className="grid size-8 place-items-center rounded-full bg-[var(--color-surface)] text-[var(--color-muted)] shadow-sm"
               aria-hidden="true"
             >
               <svg
@@ -547,7 +547,7 @@ export default function CollectionGalleryPage() {
           >
             {[0, 1, 2, 3, 4, 5, 6, 7].map((item) => (
               <div
-                className="aspect-square rounded-[20px] border border-black/[0.045] bg-white p-2.5 shadow-sm"
+                className="aspect-square rounded-[20px] border border-black/[0.045] bg-[var(--color-surface)] p-2.5 shadow-sm"
                 key={item}
                 aria-hidden="true"
               >
@@ -557,7 +557,7 @@ export default function CollectionGalleryPage() {
           </div>
         ) : error ? (
           <motion.div
-            className="ios-gallery-state mx-auto mt-12 max-w-[520px] rounded-[28px] border border-[var(--color-border)] bg-white px-6 py-10 text-center shadow-[var(--shadow-elevation-1)] sm:px-10 sm:py-12"
+            className="ios-gallery-state mx-auto mt-12 max-w-[520px] rounded-[28px] border border-[var(--color-border)] bg-[var(--color-surface)] px-6 py-10 text-center shadow-[var(--shadow-elevation-1)] sm:px-10 sm:py-12"
             role="alert"
             initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
@@ -584,7 +584,7 @@ export default function CollectionGalleryPage() {
           </motion.div>
         ) : photos.length === 0 ? (
           <motion.div
-            className="ios-gallery-state mx-auto mt-12 max-w-[520px] rounded-[28px] border border-[var(--color-border)] bg-white px-6 py-10 text-center shadow-[var(--shadow-elevation-1)] sm:px-10 sm:py-12"
+            className="ios-gallery-state mx-auto mt-12 max-w-[520px] rounded-[28px] border border-[var(--color-border)] bg-[var(--color-surface)] px-6 py-10 text-center shadow-[var(--shadow-elevation-1)] sm:px-10 sm:py-12"
             initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
           >

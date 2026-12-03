@@ -10,9 +10,9 @@
   justify-items: center;
   padding: env(safe-area-inset-top) max(20px, 6vw, env(safe-area-inset-right))
     env(safe-area-inset-bottom) max(20px, 6vw, env(safe-area-inset-left));
-  background: #faf9f5;
-  color: #22251e;
-  font-family: "DM Sans", system-ui, sans-serif;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-body);
 }
 
 .hero {
@@ -25,7 +25,7 @@
 .hero h1 {
   max-width: 15ch;
   margin: clamp(10px, 2svh, 20px) auto;
-  font-family: Manrope, system-ui, sans-serif;
+  font-family: var(--font-heading);
   font-size: clamp(2rem, min(7vw, 8svh), 4.5rem);
   font-weight: 800;
   line-height: 1.04;
@@ -36,7 +36,7 @@
 .description {
   max-width: 48ch;
   margin: 0 auto clamp(10px, 1.8svh, 18px);
-  color: #50534a;
+  color: var(--color-muted);
   font-size: clamp(0.875rem, 1.5vw, 0.9375rem);
   line-height: 1.5;
   text-wrap: pretty;
@@ -161,7 +161,7 @@ a.google {
 }
 
 .accept {
-  border-color: #22251e;
-  background: #22251e;
+  border-color: var(--color-ink);
+  background: var(--color-ink);
   color: white;
 }

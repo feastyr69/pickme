@@ -299,16 +299,18 @@
 @media(max-width:520px){.collection-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.collection-card{border-radius:13px}.collection-card-copy{padding:12px}.collection-card-copy h2{font-size:.98rem}.collection-card-copy p{font-size:.76rem}.collection-badge{right:8px;top:8px;min-width:30px;height:30px}.lightbox-toolbar{align-items:flex-start;flex-direction:column}.lightbox-actions{width:100%;justify-content:space-between}}
 
 :root {
-  --color-canvas: #f2f2f7;
+  --font-body: "DM Sans", system-ui, sans-serif;
+  --font-heading: Manrope, system-ui, sans-serif;
+  --color-canvas: #faf9f5;
   --color-surface: #ffffff;
-  --color-surface-raised: #f9f9f9;
-  --color-photo-upload-surface: #fbfbfd;
-  --color-photo-upload-border: #d1d1d6;
-  --color-photo-dropzone-border: #aeb6c4;
-  --color-photo-dropzone-surface: #f7f7fa;
-  --color-photo-dropzone-active: #eaf3ff;
-  --color-photo-dropzone-icon: #eaf3ff;
-  --color-collection-cover: #dceaff;
+  --color-surface-raised: #f5f4ee;
+  --color-photo-upload-surface: var(--color-surface);
+  --color-photo-upload-border: var(--color-border);
+  --color-photo-dropzone-border: #a4a69a;
+  --color-photo-dropzone-surface: var(--color-surface-raised);
+  --color-photo-dropzone-active: var(--color-primary-soft-hover);
+  --color-photo-dropzone-icon: var(--color-primary-soft);
+  --color-collection-cover: #e6e7da;
   --color-no-face-cover: #f3dfe3;
   --color-no-face-cover-ink: #7a2635;
   --color-unprocessed-cover-ink: #73521c;
@@ -316,14 +318,14 @@
   --shadow-photo-dropzone: 0 3px 10px rgb(28 28 30 / 5%);
   --shadow-all-photos-card: 0 7px 18px rgb(28 28 30 / 8%);
   --shadow-face-cover: 0 9px 14px rgb(28 28 30 / 13%);
-  --color-ink: #1c1c1e;
-  --color-muted: #636366;
-  --color-border: #d1d1d6;
-  --color-primary: #007aff;
-  --color-primary-pressed: #005ecb;
-  --color-primary-soft: #eaf3ff;
-  --color-primary-soft-hover: #d8eaff;
-  --color-primary-border: #a8ccff;
+  --color-ink: #22251e;
+  --color-muted: #50534a;
+  --color-border: #d8d8cd;
+  --color-primary: var(--color-ink);
+  --color-primary-pressed: #3c4237;
+  --color-primary-soft: #eeeee6;
+  --color-primary-soft-hover: #e7e7de;
+  --color-primary-border: #c6c8bb;
   --color-coral: #ff6258;
   --color-coral-soft: #fff0ef;
   --color-amber: #c75e00;
@@ -332,8 +334,8 @@
   --color-selection-brand-soft: #e8f0eb;
   --color-selection-brand-glow: rgb(25 51 42 / 22%);
   --color-plum: #584252;
-  --color-success: #007aff;
-  --color-success-soft: #eaf3ff;
+  --color-success: #375a43;
+  --color-success-soft: #e8f0eb;
   --color-danger: #d70015;
   --color-danger-pressed: #b00012;
   --color-danger-soft: #fff0f0;
@@ -342,7 +344,7 @@
   --color-overlay-hover: rgb(255 255 255 / 15%);
   --color-ink-overlay: rgb(28 28 30 / 82%);
   --color-scrim: rgb(28 28 30 / 68%);
-  --color-primary-shadow: rgb(0 122 255 / 18%);
+  --color-primary-shadow: rgb(34 37 30 / 18%);
   --color-shadow-soft: rgb(28 28 30 / 5%);
   --color-shadow-medium: rgb(28 28 30 / 11%);
   --shadow-elevation-1: 0 10px 35px rgb(28 28 30 / 5.5%);
@@ -352,7 +354,7 @@
   --color-group-separator: rgb(60 60 67 / 12%);
   --shadow-selection-menu: 0 18px 42px rgb(28 28 30 / 16%), 0 2px 8px rgb(28 28 30 / 8%);
   --shadow-group-trigger: 0 4px 14px rgb(28 28 30 / 8%), inset 0 1px 0 rgb(255 255 255 / 85%);
-  --shadow-group-trigger-hover: 0 8px 20px rgb(0 122 255 / 14%), inset 0 1px 0 rgb(255 255 255 / 90%);
+  --shadow-group-trigger-hover: 0 8px 20px rgb(34 37 30 / 14%), inset 0 1px 0 rgb(255 255 255 / 90%);
   --shadow-group-drawer: -20px 0 56px rgb(28 28 30 / 24%), -1px 0 0 rgb(255 255 255 / 75%);
   --shadow-group-card: 0 8px 24px rgb(28 28 30 / 7%), inset 0 1px 0 rgb(255 255 255 / 82%);
   --shadow-signout-button: 0 2px 8px var(--color-shadow-soft), inset 0 1px 0 rgb(255 255 255 / 88%);
@@ -363,4 +365,9 @@
   --line: var(--color-border);
   --muted: var(--color-muted);
   --orange: var(--color-amber);
+}
+
+
+body {
+  font-family: var(--font-body);
 }
