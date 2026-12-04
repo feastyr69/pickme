@@ -1776,8 +1776,6 @@ export default function GroupGalleryPage() {
             {userId && group.id === groupId && (
               <FaceGroupGuide
                 key={JSON.stringify([userId, groupId])}
-                userId={userId}
-                groupId={groupId}
                 isOwner={group.is_owner}
                 canOpen={
                   overviewGroupId === groupId &&

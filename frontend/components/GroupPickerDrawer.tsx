@@ -14,6 +14,7 @@ const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 const wizardSpring = { type: "spring", stiffness: 360, damping: 30, mass: 0.85 } as const;
 
 const cupPositions = ["Left cup", "Middle cup", "Right cup"];
+const groupLifetimeOptions = [3, 5, 7];
 const cupSlots = [
   [0, 1, 2, 2, 1],
   [1, 0, 0, 1, 2],
@@ -41,7 +42,7 @@ const cupPaths = cupSlots.map((slots, index) => {
 });
 
 function shuffleLifetimes() {
-  const remaining = [3, 7, 14];
+  const remaining = [...groupLifetimeOptions];
   return cupPositions.map(() => remaining.splice(Math.floor(Math.random() * remaining.length), 1)[0]);
 }
 
@@ -66,7 +67,7 @@ export default function GroupPickerDrawer({
   const [token, setToken] = useState("");
   const [name, setName] = useState("");
   const [step, setStep] = useState<1 | 2>(1);
-  const [cupLifetimes, setCupLifetimes] = useState([3, 7, 14]);
+  const [cupLifetimes, setCupLifetimes] = useState(groupLifetimeOptions);
   const [cupPhase, setCupPhase] = useState<"preview" | "shuffle" | "pick">("preview");
   const [previewTime, setPreviewTime] = useState(0);
   const [selectedCup, setSelectedCup] = useState<number | null>(null);

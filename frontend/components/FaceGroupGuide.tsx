@@ -6,7 +6,8 @@ import { motion, useReducedMotion } from "framer-motion";
 import { getFaceBlobClipPath } from "../lib/faceBlob";
 import { Skeleton } from "./Loading";
 
-const dismissedInPage = new Set<string>();
+const storageKey = "pickme:face-group-guide";
+let dismissedInPage = false;
 const exampleTransition = {
   duration: 1.1,
   times: [0, 0.35, 1],
@@ -17,8 +18,6 @@ const firstBlobStyle = { "--face-blob-clip": getFaceBlobClipPath("example-face-1
 const secondBlobStyle = { "--face-blob-clip": getFaceBlobClipPath("example-face-2") } as CSSProperties;
 
 type FaceGroupGuideProps = {
-  userId: string;
-  groupId: string;
   isOwner: boolean;
   canOpen: boolean;
   returnFocusRef: RefObject<HTMLElement | null>;
@@ -26,14 +25,11 @@ type FaceGroupGuideProps = {
 };
 
 export default function FaceGroupGuide({
-  userId,
-  groupId,
   isOwner,
   canOpen,
   returnFocusRef,
   fallbackFocusRef,
 }: FaceGroupGuideProps) {
-  const storageKey = `pickme:face-group-guide:${JSON.stringify([userId, groupId])}`;
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -43,14 +39,24 @@ export default function FaceGroupGuide({
   const merge = step === 1;
 
   useEffect(() => {
-    if (!canOpen || dismissedInPage.has(storageKey)) return;
+    if (!canOpen || dismissedInPage) return;
     try {
-      if (window.localStorage.getItem(storageKey) === "dismissed") return;
+      const storage = window.localStorage;
+      if (storage.getItem(storageKey) === "dismissed") return;
+      for (let index = 0; index < storage.length; index++) {
+        const key = storage.key(index);
+        if (key?.startsWith(`${storageKey}:[`) && storage.getItem(key) === "dismissed") {
+          dismissedInPage = true;
+          storage.setItem(storageKey, "dismissed");
+          return;
+        }
+      }
     } catch {
       // The in-memory dismissal also works when storage is unavailable.
     }
+    if (dismissedInPage) return;
     setOpen(true);
-  }, [canOpen, storageKey]);
+  }, [canOpen]);
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -64,7 +70,7 @@ export default function FaceGroupGuide({
   }, [open, step]);
 
   function dismiss() {
-    dismissedInPage.add(storageKey);
+    dismissedInPage = true;
     try {
       window.localStorage.setItem(storageKey, "dismissed");
     } catch {

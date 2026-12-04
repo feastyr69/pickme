@@ -48,8 +48,8 @@ func (h *GroupHandler) CreateGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.DurationDays != 3 && req.DurationDays != 7 && req.DurationDays != 14 {
-		http.Error(w, "Choose a duration of 3, 7, or 14 days", http.StatusBadRequest)
+	if req.DurationDays != 3 && req.DurationDays != 5 && req.DurationDays != 7 {
+		http.Error(w, "Choose a duration of 3, 5, or 7 days", http.StatusBadRequest)
 		return
 	}
 	group, err := h.Store.CreateGroup(r.Context(), userID, req.Name, req.DurationDays)
