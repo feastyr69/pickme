@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -48,15 +48,20 @@ function shuffleLifetimes() {
 type GroupPickerDrawerProps = {
   currentGroupID?: string;
   standalone?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
 export default function GroupPickerDrawer({
   currentGroupID,
   standalone = false,
+  onOpenChange,
 }: GroupPickerDrawerProps) {
   const router = useRouter();
   const shouldReduceMotion = useReducedMotion();
   const [open, setOpen] = useState(standalone);
+  useLayoutEffect(() => {
+    onOpenChange?.(open);
+  }, [onOpenChange, open]);
   const [groups, setGroups] = useState<Group[]>([]);
   const [token, setToken] = useState("");
   const [name, setName] = useState("");

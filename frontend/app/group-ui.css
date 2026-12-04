@@ -859,6 +859,104 @@
   background: var(--color-primary-pressed);
 }
 
+.face-group-guide {
+  width: min(calc(100% - 32px), 430px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: clamp(16px, 5vw, 26px);
+  overflow: auto;
+}
+
+.face-group-guide::backdrop {
+  background: var(--color-scrim);
+  backdrop-filter: blur(4px);
+}
+
+.face-group-guide[open] {
+  animation: face-group-guide-enter 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes face-group-guide-enter {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.face-group-guide-preview {
+  position: relative;
+  display: grid;
+  grid-template: 66px 18px / 1fr;
+  place-items: center;
+  gap: 6px;
+  margin-top: 16px;
+  padding: 12px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-canvas);
+}
+
+.face-group-guide-tile {
+  grid-area: 1 / 1;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+}
+
+.face-group-guide-blob.ui-skeleton {
+  width: 100%;
+  height: 100%;
+  clip-path: var(--face-blob-clip);
+  animation: none;
+}
+
+.face-group-guide-tile.is-photos svg {
+  width: 30px;
+  height: 30px;
+}
+
+.face-group-guide-tile.is-removed {
+  position: relative;
+  left: -43px;
+}
+
+.face-group-guide-tile.is-photos {
+  position: relative;
+  left: 43px;
+  width: 86px;
+  border: 1px solid var(--color-primary-border);
+  border-radius: 17px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.face-group-guide-tile.is-photos .face-group-guide-caption {
+  position: absolute;
+  top: calc(100% + 6px);
+}
+
+.face-group-guide-caption {
+  grid-area: 2 / 1;
+  color: var(--color-ink);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.face-group-guide-actions {
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+
+.face-group-guide-skip {
+  margin-inline-end: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .face-group-guide[open] { animation: none; }
+  .face-group-guide-tile.is-photos { left: 0; }
+}
+
 .face-cluster-confirm-submit.is-destructive {
   border-color: var(--color-danger) !important;
   background: var(--color-danger);

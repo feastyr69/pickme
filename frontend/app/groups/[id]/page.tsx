@@ -14,9 +14,11 @@ import { useParams, useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import SelectionPanel from "../../../components/SelectionPanel";
+import FaceGroupGuide from "../../../components/FaceGroupGuide";
 import GroupHeader from "../../../components/GroupHeader";
 import GroupPickerDrawer from "../../../components/GroupPickerDrawer";
 import { LoadingLabel, Skeleton, Spinner } from "../../../components/Loading";
+import { getFaceBlobClipPath } from "../../../lib/faceBlob";
 import { supabase } from "../../../lib/supabase";
 import { uploadPhoto } from "../../../lib/uploadPhoto";
 import { loadUploads, removeUpload, saveUpload, StoredUpload } from "../../../lib/uploadQueue";
@@ -66,22 +68,6 @@ const targetFaceWidth = 0.78;
 const targetFaceHeight = 0.78;
 const minFaceCoverZoom = 1;
 const maxFaceCoverZoom = 4;
-const faceBlobClipPaths = [
-  "inset(0 round 34% 25% 39% 29% / 28% 37% 25% 36%)",
-  "inset(0 round 27% 38% 29% 36% / 36% 27% 38% 25%)",
-  "inset(0 round 39% 29% 32% 24% / 26% 38% 29% 36%)",
-  "inset(0 round 30% 39% 25% 35% / 38% 28% 36% 26%)",
-  "inset(0 round 37% 28% 35% 25% / 31% 39% 26% 34%)",
-  "inset(0 round 25% 35% 38% 30% / 39% 26% 34% 28%)",
-];
-
-function getFaceBlobClipPath(id: string): string {
-  let hash = 2166136261;
-  for (let index = 0; index < id.length; index++) {
-    hash = Math.imul(hash ^ id.charCodeAt(index), 16777619);
-  }
-  return faceBlobClipPaths[(hash >>> 0) % faceBlobClipPaths.length];
-}
 
 function getFaceCoverStyle(
   bbox: number[],
@@ -156,6 +142,7 @@ export default function GroupGalleryPage() {
   const shouldReduceMotion = useReducedMotion();
   const [group, setGroup] = useState<Group | null>(null);
   const [overview, setOverview] = useState<Overview>(emptyOverview);
+  const [overviewGroupId, setOverviewGroupId] = useState("");
   const [faceGroupSelectionMode, setFaceGroupSelectionMode] = useState(false);
   const [selectedFaceGroupIDs, setSelectedFaceGroupIDs] = useState<string[]>([]);
   const [faceSelectionMenuOpen, setFaceSelectionMenuOpen] = useState(false);
@@ -179,6 +166,7 @@ export default function GroupGalleryPage() {
   const [deleteError, setDeleteError] = useState("");
   const [members, setMembers] = useState<GroupMember[]>([]);
   const [groupPanelOpen, setGroupPanelOpen] = useState(false);
+  const [groupPickerOpen, setGroupPickerOpen] = useState(false);
   const [membershipError, setMembershipError] = useState("");
   const [inviteBusy, setInviteBusy] = useState(false);
   const [inviteLink, setInviteLink] = useState<{ url: string; expiresAt: number; groupID: string } | null>(null);
@@ -200,6 +188,7 @@ export default function GroupGalleryPage() {
   const groupPanelRef = useRef<HTMLElement>(null);
   const faceSelectionControlsRef = useRef<HTMLDivElement>(null);
   const faceSelectionToggleRef = useRef<HTMLButtonElement>(null);
+  const faceSectionHeadingRef = useRef<HTMLHeadingElement>(null);
   const faceActionTriggerRef = useRef<HTMLButtonElement>(null);
   const faceActionDialogRef = useRef<HTMLElement>(null);
   const faceActionCancelRef = useRef<HTMLButtonElement>(null);
@@ -486,7 +475,9 @@ export default function GroupGalleryPage() {
       });
       if (!response.ok) throw new Error((await response.text()) || "Could not load face groups.");
       const result = (await response.json()) as Overview;
+      if (signal?.aborted) return;
       setOverview(result);
+      setOverviewGroupId(groupId);
       setUploads((current) =>
         current.map((upload) => {
           if (!upload.photoId) return upload;
@@ -1175,7 +1166,7 @@ export default function GroupGalleryPage() {
         transition={{ duration: shouldReduceMotion ? 0 : 0.34, ease: [0.22, 1, 0.36, 1] }}
       >
         <div className="group-page-navigation">
-          <GroupPickerDrawer currentGroupID={group?.id} />
+          <GroupPickerDrawer currentGroupID={group?.id} onOpenChange={setGroupPickerOpen} />
           {group && !expired && (
             <button
               ref={groupPanelTriggerRef}
@@ -1782,8 +1773,28 @@ export default function GroupGalleryPage() {
                 </motion.div>
               </motion.div>
             )}
+            {userId && group.id === groupId && (
+              <FaceGroupGuide
+                key={JSON.stringify([userId, groupId])}
+                userId={userId}
+                groupId={groupId}
+                isOwner={group.is_owner}
+                canOpen={
+                  overviewGroupId === groupId &&
+                  overview.face_groups.length > 0 &&
+                  !groupPickerOpen &&
+                  !groupPanelOpen &&
+                  !groupDeleteConfirmOpen &&
+                  !faceSelectionMenuOpen &&
+                  !faceGroupSelectionMode &&
+                  !faceClusterAction
+                }
+                returnFocusRef={group.is_owner ? faceSelectionToggleRef : faceSectionHeadingRef}
+                fallbackFocusRef={faceSectionHeadingRef}
+              />
+            )}
             <div className="face-section-heading-row">
-              <h2 className="collection-section-heading face-count-heading" aria-live="polite">
+              <h2 ref={faceSectionHeadingRef} tabIndex={-1} className="collection-section-heading face-count-heading" aria-live="polite">
                 <span>
                   {overview.face_groups.length}{" "}
                   {overview.face_groups.length === 1 ? "face" : "faces"} found
