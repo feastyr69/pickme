@@ -88,7 +88,7 @@ export default function FaceGroupGuide({
         dismiss();
       }}
     >
-      <p className="face-cluster-confirm-eyebrow">Step {step} of 2</p>
+      <p className="face-cluster-confirm-eyebrow">Tip {step} of 2</p>
       <h2 id="face-guide-title" ref={titleRef} tabIndex={-1}>
         {merge ? "Merge duplicate face groups" : "Remove unwanted face groups"}
       </h2>
