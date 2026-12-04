@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./styles.css";
 import "./group-ui.css";
 import "./loading.css";
-import "./logo.css";
 import ToastViewport from "../components/ToastViewport";
+import { AppStartup } from "../components/AppStartup";
 
 export const metadata: Metadata = {
   title: "pickME — Event photos together",
@@ -14,10 +14,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en">
       <body>
-        <div className="app-shell">
-          {children}
-        </div>
-        <ToastViewport />
+        <AppStartup>
+          <div className="app-shell">{children}</div>
+          <ToastViewport />
+        </AppStartup>
       </body>
     </html>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { BackendRetry, useBackendReady } from "./AppStartup";
 import { FormEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
@@ -98,6 +99,7 @@ export default function GroupPickerDrawer({
     }
   }, [step, wizardVisible, cupPhase, shouldReduceMotion]);
   const [error, setError] = useState("");
+  const waitForBackend = useBackendReady();
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
@@ -129,6 +131,8 @@ export default function GroupPickerDrawer({
           router.replace("/");
           return;
         }
+        await waitForBackend();
+        if (cancelled) return;
         const response = await fetch(`${api}/api/groups`, {
           headers: { Authorization: `Bearer ${accessToken}` },
         });
@@ -147,11 +151,12 @@ export default function GroupPickerDrawer({
     }
 
     setLoading(true);
+    setError("");
     void loadGroups();
     return () => {
       cancelled = true;
     };
-  }, [open, router]);
+  }, [open, router, waitForBackend]);
 
   useEffect(() => {
     if (!open || standalone) return;
@@ -494,9 +499,10 @@ export default function GroupPickerDrawer({
         </dialog>
 
         {error && (
-          <p className="group-picker-error" role="alert">
-            {error}
-          </p>
+          <>
+            <p className="group-picker-error" role="alert">{error}</p>
+            <BackendRetry />
+          </>
         )}
 
         <div className="group-picker-list-heading">

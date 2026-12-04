@@ -1,5 +1,6 @@
 "use client";
 
+import { BackendRetry, useBackendReady } from "../../../../../components/AppStartup";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -57,6 +58,7 @@ export default function CollectionGalleryPage() {
   const [faceBounds, setFaceBounds] = useState<number[]>([]);
   const [faceDimensions, setFaceDimensions] = useState<[number, number]>([0, 0]);
   const [activePhoto, setActivePhoto] = useState<Photo | null>(null);
+  const waitForBackend = useBackendReady();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [downloadError, setDownloadError] = useState("");
@@ -83,6 +85,8 @@ export default function CollectionGalleryPage() {
         router.replace("/");
         return;
       }
+      await waitForBackend();
+      if (signal.aborted) return;
       const suffix =
         collectionId === "all"
           ? "photos"
@@ -131,11 +135,13 @@ export default function CollectionGalleryPage() {
       else if (collectionId === "unsure") setTitle("Unsure");
       else setTitle("Photos with this face");
     },
-    [collectionId, groupId, router],
+    [collectionId, groupId, router, waitForBackend],
   );
 
   useEffect(() => {
     const controller = new AbortController();
+    setLoading(true);
+    setError("");
     void load(controller.signal)
       .catch((loadError: unknown) => {
         if (!controller.signal.aborted)
@@ -557,6 +563,7 @@ export default function CollectionGalleryPage() {
               Couldn’t load this collection
             </h2>
             <p className="mt-2 text-[15px] leading-6 text-[var(--color-muted)]">{error}</p>
+            <BackendRetry className="mt-4" />
           </motion.div>
         ) : photos.length === 0 ? (
           <motion.div

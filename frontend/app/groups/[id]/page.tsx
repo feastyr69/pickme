@@ -1,5 +1,6 @@
 "use client";
 
+import { BackendRetry, useBackendReady } from "../../../components/AppStartup";
 import {
   type ChangeEvent,
   type CSSProperties,
@@ -150,6 +151,7 @@ export default function GroupGalleryPage() {
   const [faceClusterActionBusy, setFaceClusterActionBusy] = useState(false);
   const [faceClusterActionError, setFaceClusterActionError] = useState("");
   const [groupDeleteConfirmOpen, setGroupDeleteConfirmOpen] = useState(false);
+  const waitForBackend = useBackendReady();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [uploads, setUploads] = useState<UploadItem[]>([]);
@@ -531,6 +533,8 @@ export default function GroupGalleryPage() {
           router.replace("/");
           return;
         }
+        await waitForBackend();
+        if (controller.signal.aborted) return;
         const response = await fetch(`${api}/api/groups`, {
           headers: { Authorization: `Bearer ${token}` },
           signal: controller.signal,
@@ -562,9 +566,11 @@ export default function GroupGalleryPage() {
         if (!controller.signal.aborted) setLoading(false);
       }
     }
+    setLoading(true);
+    setError("");
     void load();
     return () => controller.abort();
-  }, [groupId, loadOverview, router]);
+  }, [groupId, loadOverview, router, waitForBackend]);
 
   useEffect(() => {
     if (!userId) return;
@@ -1215,6 +1221,7 @@ export default function GroupGalleryPage() {
           <div className="gallery-error" role="alert">
             <h1>Couldn’t open this group</h1>
             <p>{error}</p>
+            <BackendRetry className="upload-button" />
             <Link className="upload-button" href="/groups">
               Back to groups
             </Link>
