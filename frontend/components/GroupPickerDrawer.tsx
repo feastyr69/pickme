@@ -1,6 +1,6 @@
 "use client";
 
-import { BackendRetry, useBackendReady } from "./AppStartup";
+import { initialReadError, initialReadSignal } from "../lib/initialRead";
 import { FormEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
@@ -99,7 +99,7 @@ export default function GroupPickerDrawer({
     }
   }, [step, wizardVisible, cupPhase, shouldReduceMotion]);
   const [error, setError] = useState("");
-  const waitForBackend = useBackendReady();
+  const [readAttempt, setReadAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
@@ -115,7 +115,8 @@ export default function GroupPickerDrawer({
 
   useEffect(() => {
     if (!open) return;
-    let cancelled = false;
+    const controller = new AbortController();
+    const signal = initialReadSignal(controller.signal);
 
     async function loadGroups() {
       if (!supabase) {
@@ -131,32 +132,31 @@ export default function GroupPickerDrawer({
           router.replace("/");
           return;
         }
-        await waitForBackend();
-        if (cancelled) return;
+        signal.throwIfAborted();
         const response = await fetch(`${api}/api/groups`, {
           headers: { Authorization: `Bearer ${accessToken}` },
+          signal,
         });
         if (!response.ok) throw new Error((await response.text()) || "Could not load groups.");
-        if (cancelled) return;
+        const groups = (await response.json()) as Group[];
+        signal.throwIfAborted();
         setToken(accessToken);
-        setGroups((await response.json()) as Group[]);
+        setGroups(groups);
         setError("");
       } catch (loadError) {
-        if (!cancelled) {
-          setError(loadError instanceof Error ? loadError.message : "Could not load groups.");
+        if (!controller.signal.aborted) {
+          setError(initialReadError(loadError, "Could not load groups."));
         }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
 
     setLoading(true);
     setError("");
     void loadGroups();
-    return () => {
-      cancelled = true;
-    };
-  }, [open, router, waitForBackend]);
+    return () => controller.abort();
+  }, [open, router, readAttempt]);
 
   useEffect(() => {
     if (!open || standalone) return;
@@ -501,7 +501,7 @@ export default function GroupPickerDrawer({
         {error && (
           <>
             <p className="group-picker-error" role="alert">{error}</p>
-            <BackendRetry />
+            <button type="button" onClick={() => setReadAttempt((attempt) => attempt + 1)}>Try again</button>
           </>
         )}
 

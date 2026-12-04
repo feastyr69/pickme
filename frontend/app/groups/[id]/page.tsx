@@ -1,6 +1,6 @@
 "use client";
 
-import { BackendRetry, useBackendReady } from "../../../components/AppStartup";
+import { initialReadError, initialReadSignal } from "../../../lib/initialRead";
 import {
   type ChangeEvent,
   type CSSProperties,
@@ -151,7 +151,7 @@ export default function GroupGalleryPage() {
   const [faceClusterActionBusy, setFaceClusterActionBusy] = useState(false);
   const [faceClusterActionError, setFaceClusterActionError] = useState("");
   const [groupDeleteConfirmOpen, setGroupDeleteConfirmOpen] = useState(false);
-  const waitForBackend = useBackendReady();
+  const [readAttempt, setReadAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [uploads, setUploads] = useState<UploadItem[]>([]);
@@ -518,6 +518,7 @@ export default function GroupGalleryPage() {
 
   useEffect(() => {
     const controller = new AbortController();
+    const signal = initialReadSignal(controller.signal);
     async function load() {
       if (!supabase) {
         setError("Supabase is not configured.");
@@ -533,11 +534,10 @@ export default function GroupGalleryPage() {
           router.replace("/");
           return;
         }
-        await waitForBackend();
-        if (controller.signal.aborted) return;
+        signal.throwIfAborted();
         const response = await fetch(`${api}/api/groups`, {
           headers: { Authorization: `Bearer ${token}` },
-          signal: controller.signal,
+          signal,
         });
         if (!response.ok) throw new Error((await response.text()) || "Could not load your groups.");
         const groups = (await response.json()) as Group[];
@@ -549,7 +549,7 @@ export default function GroupGalleryPage() {
           `${api}/api/groups/${encodeURIComponent(groupId)}/members`,
           {
             headers: { Authorization: `Bearer ${token}` },
-            signal: controller.signal,
+            signal,
           },
         );
         if (membersResponse.ok) {
@@ -557,10 +557,10 @@ export default function GroupGalleryPage() {
         } else if (!controller.signal.aborted) {
           setMembershipError("Could not load group members.");
         }
-        await loadOverview(controller.signal);
+        await loadOverview(signal);
       } catch (loadError) {
         if (!controller.signal.aborted) {
-          setError(loadError instanceof Error ? loadError.message : "Could not load this group.");
+          setError(initialReadError(loadError, "Could not load this group."));
         }
       } finally {
         if (!controller.signal.aborted) setLoading(false);
@@ -570,7 +570,7 @@ export default function GroupGalleryPage() {
     setError("");
     void load();
     return () => controller.abort();
-  }, [groupId, loadOverview, router, waitForBackend]);
+  }, [groupId, loadOverview, router, readAttempt]);
 
   useEffect(() => {
     if (!userId) return;
@@ -1221,7 +1221,7 @@ export default function GroupGalleryPage() {
           <div className="gallery-error" role="alert">
             <h1>Couldn’t open this group</h1>
             <p>{error}</p>
-            <BackendRetry className="upload-button" />
+            <button className="upload-button" type="button" onClick={() => setReadAttempt((attempt) => attempt + 1)}>Try again</button>
             <Link className="upload-button" href="/groups">
               Back to groups
             </Link>

@@ -1,6 +1,6 @@
 "use client";
 
-import { BackendRetry, useBackendReady } from "../../../../../components/AppStartup";
+import { initialReadError, initialReadSignal } from "../../../../../lib/initialRead";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -58,7 +58,7 @@ export default function CollectionGalleryPage() {
   const [faceBounds, setFaceBounds] = useState<number[]>([]);
   const [faceDimensions, setFaceDimensions] = useState<[number, number]>([0, 0]);
   const [activePhoto, setActivePhoto] = useState<Photo | null>(null);
-  const waitForBackend = useBackendReady();
+  const [readAttempt, setReadAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [downloadError, setDownloadError] = useState("");
@@ -85,8 +85,7 @@ export default function CollectionGalleryPage() {
         router.replace("/");
         return;
       }
-      await waitForBackend();
-      if (signal.aborted) return;
+      signal.throwIfAborted();
       const suffix =
         collectionId === "all"
           ? "photos"
@@ -135,25 +134,25 @@ export default function CollectionGalleryPage() {
       else if (collectionId === "unsure") setTitle("Unsure");
       else setTitle("Photos with this face");
     },
-    [collectionId, groupId, router, waitForBackend],
+    [collectionId, groupId, router],
   );
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setError("");
-    void load(controller.signal)
+    void load(initialReadSignal(controller.signal))
       .catch((loadError: unknown) => {
         if (!controller.signal.aborted)
           setError(
-            loadError instanceof Error ? loadError.message : "Could not load this collection.",
+            initialReadError(loadError, "Could not load this collection."),
           );
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [load]);
+  }, [load, readAttempt]);
 
   useEffect(() => {
     if (!selectionMenuOpen) return;
@@ -563,7 +562,7 @@ export default function CollectionGalleryPage() {
               Couldn’t load this collection
             </h2>
             <p className="mt-2 text-[15px] leading-6 text-[var(--color-muted)]">{error}</p>
-            <BackendRetry className="mt-4" />
+            <button className="mt-4" type="button" onClick={() => setReadAttempt((attempt) => attempt + 1)}>Try again</button>
           </motion.div>
         ) : photos.length === 0 ? (
           <motion.div

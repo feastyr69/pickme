@@ -1,38 +1,8 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Spinner } from "./Loading";
-
-const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
-const startupTimeout = 60_000;
-const probeTimeout = 25_000;
-const retryInterval = 2_000;
-
-function createProbe() {
-  let finish!: (ready: boolean) => void;
-  const result = new Promise<boolean>((resolve) => { finish = resolve; });
-  return { result, finish };
-}
-
-const BackendContext = createContext<{
-  result: Promise<boolean>;
-  unavailable: boolean;
-  retry: () => void;
-}>({ result: Promise.resolve(true), unavailable: false, retry: () => {} });
-
-export function useBackendReady() {
-  const { result } = useContext(BackendContext);
-  return useCallback(async () => {
-    if (!(await result)) throw new Error("The server is taking longer than expected to start.");
-  }, [result]);
-}
-
-export function BackendRetry({ className }: { className?: string }) {
-  const { unavailable, retry } = useContext(BackendContext);
-  if (!unavailable) return null;
-  return <button className={className} type="button" onClick={retry}>Try again</button>;
-}
 
 // Keep the first paint independent of the app stylesheet and web fonts.
 const criticalStyles = `
@@ -93,74 +63,14 @@ function StartupStatus({ title, slowMessage }: { title: string; slowMessage: str
 export function AppStartup({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [hydrated, setHydrated] = useState(false);
-  const [unavailable, setUnavailable] = useState(false);
-  const [startup, setStartup] = useState(createProbe);
   const showLoader = !hydrated && pathname === "/";
 
   useEffect(() => {
     setHydrated(true);
   }, []);
 
-  useEffect(() => {
-    const deadline = performance.now() + startupTimeout;
-    let active = true;
-    let request: AbortController | undefined;
-    let retryTimer: number | undefined;
-
-    function finish(ready: boolean) {
-      startup.finish(ready);
-      setUnavailable(!ready);
-    }
-
-    async function probe() {
-      const remaining = deadline - performance.now();
-      if (remaining <= 0) {
-        finish(false);
-        return;
-      }
-
-      const controller = new AbortController();
-      request = controller;
-      const timeout = window.setTimeout(() => controller.abort(), Math.min(remaining, probeTimeout));
-      try {
-        const response = await fetch(`${api.replace(/\/$/, "")}/health`, {
-          cache: "no-store",
-          signal: controller.signal,
-        });
-        if (!active) return;
-        if (response.ok) {
-          finish(true);
-          return;
-        }
-      } catch {
-        if (!active) return;
-      } finally {
-        window.clearTimeout(timeout);
-      }
-
-      const timeLeft = deadline - performance.now();
-      if (timeLeft <= 0) {
-        finish(false);
-        return;
-      }
-      retryTimer = window.setTimeout(probe, Math.min(timeLeft, retryInterval));
-    }
-
-    void probe();
-    return () => {
-      active = false;
-      request?.abort();
-      window.clearTimeout(retryTimer);
-    };
-  }, [startup]);
-
-  function retry() {
-    setUnavailable(false);
-    setStartup(createProbe());
-  }
-
   return (
-    <BackendContext.Provider value={{ result: startup.result, unavailable, retry }}>
+    <>
       <style>{criticalStyles}</style>
       {showLoader && (
         <>
@@ -179,6 +89,6 @@ export function AppStartup({ children }: { children: ReactNode }) {
         </>
       )}
       <div inert={showLoader}>{children}</div>
-    </BackendContext.Provider>
+    </>
   );
 }

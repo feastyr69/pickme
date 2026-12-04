@@ -1,6 +1,6 @@
 "use client";
 
-import { BackendRetry, useBackendReady } from "../../../components/AppStartup";
+import { initialReadError, initialReadSignal } from "../../../lib/initialRead";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -19,7 +19,7 @@ export default function InvitePage() {
   const router = useRouter();
   const [details, setDetails] = useState<InviteDetails | null>(null);
   const [signedIn, setSignedIn] = useState(false);
-  const waitForBackend = useBackendReady();
+  const [readAttempt, setReadAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [accepting, setAccepting] = useState(false);
   const [error, setError] = useState("");
@@ -28,7 +28,7 @@ export default function InvitePage() {
     if (!supabase) throw new Error("Supabase is not configured.");
     const { data, error: sessionError } = await supabase.auth.getSession();
     if (sessionError) throw sessionError;
-    if (signal.aborted) return;
+    signal.throwIfAborted();
     const accessToken = data.session?.access_token;
     if (!accessToken) {
       setSignedIn(false);
@@ -36,8 +36,6 @@ export default function InvitePage() {
     }
 
     setSignedIn(true);
-    await waitForBackend();
-    if (signal.aborted) return;
     const response = await fetch(`${api}/api/invites/${encodeURIComponent(token)}`, {
       headers: { Authorization: `Bearer ${accessToken}` },
       signal,
@@ -45,24 +43,24 @@ export default function InvitePage() {
     if (!response.ok)
       throw new Error((await response.text()) || "This invite link is invalid or expired.");
     setDetails((await response.json()) as InviteDetails);
-  }, [token, waitForBackend]);
+  }, [token]);
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setError("");
-    void loadInvite(controller.signal)
+    void loadInvite(initialReadSignal(controller.signal))
       .catch((loadError: unknown) => {
         if (controller.signal.aborted) return;
         setError(
-          loadError instanceof Error ? loadError.message : "Could not load this invitation.",
+          initialReadError(loadError, "Could not load this invitation."),
         );
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [loadInvite]);
+  }, [loadInvite, readAttempt]);
 
   async function acceptInvite() {
     if (!supabase) {
@@ -101,7 +99,7 @@ export default function InvitePage() {
         <>
           <h1 id="invite-title">Invitation unavailable</h1>
           <p className={styles.description} role="alert">{error}</p>
-          <BackendRetry className={styles.google} />
+          <button className={styles.google} type="button" onClick={() => setReadAttempt((attempt) => attempt + 1)}>Try again</button>
           <Link className={styles.google} href="/groups">Go to groups</Link>
         </>
       ) : !signedIn ? (
