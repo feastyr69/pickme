@@ -1741,7 +1741,6 @@ function GroupGallery({ groupId }: { groupId: string }) {
             {userId && group.id === groupId && (
               <FaceGroupGuide
                 key={JSON.stringify([userId, groupId])}
-                isOwner={group.is_owner}
                 canOpen={
                   overviewGroupId === groupId &&
                   overview.face_groups.length > 0 &&
@@ -1752,7 +1751,7 @@ function GroupGallery({ groupId }: { groupId: string }) {
                   !faceGroupSelectionMode &&
                   !faceClusterAction
                 }
-                returnFocusRef={group.is_owner ? faceSelectionToggleRef : faceSectionHeadingRef}
+                returnFocusRef={faceSelectionToggleRef}
                 fallbackFocusRef={faceSectionHeadingRef}
               />
             )}
@@ -1768,7 +1767,7 @@ function GroupGallery({ groupId }: { groupId: string }) {
                   </span>
                 )}
               </h2>
-              {group?.is_owner && overview.face_groups.length > 0 && (
+              {overviewGroupId === groupId && overview.face_groups.length > 0 && (
                 <div className="face-selection-controls" ref={faceSelectionControlsRef}>
                   <button ref={faceSelectionToggleRef} className={`face-selection-toggle${faceSelectionMenuOpen ? " is-open" : ""}`} type="button" aria-label={faceSelectionMenuOpen ? "Close face selection options" : "Open face selection options"} title={faceSelectionMenuOpen ? "Close" : "Selection options"} aria-expanded={faceSelectionMenuOpen} aria-controls="face-selection-menu" onClick={() => {
                     if (faceSelectionMenuOpen) closeFaceSelectionMenu();

@@ -21,7 +21,6 @@ type Photo = {
   status: string;
   created_at: string;
 };
-type GroupAccess = { id: string; is_owner: boolean };
 type FaceGroup = { id: string; preview_url: string; bbox: number[] };
 
 function faceImageStyle(bbox: number[], width: number, height: number): CSSProperties | undefined {
@@ -71,7 +70,6 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
   const [deleteError, setDeleteError] = useState("");
   const [downloading, setDownloading] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [isOwner, setIsOwner] = useState(false);
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectionMenuOpen, setSelectionMenuOpen] = useState(false);
   const [selectedPhotoIDs, setSelectedPhotoIDs] = useState<Set<string>>(() => new Set());
@@ -102,23 +100,14 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
               : collectionId === "unsure"
                 ? "unsure-photos"
                 : `face-groups/${encodeURIComponent(collectionId)}/photos`;
-      const [response, groupsResponse] = await Promise.all([
-        fetch(`${api}/api/groups/${encodeURIComponent(groupId)}/${suffix}`, {
-          headers: { Authorization: `Bearer ${token}` },
-          signal,
-        }),
-        fetch(`${api}/api/groups`, { headers: { Authorization: `Bearer ${token}` }, signal }),
-      ]);
+      const response = await fetch(`${api}/api/groups/${encodeURIComponent(groupId)}/${suffix}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal,
+      });
       if (!response.ok)
         throw new Error((await response.text()) || "Could not load this collection.");
-      if (!groupsResponse.ok)
-        throw new Error((await groupsResponse.text()) || "Could not verify group access.");
-      const groups = (await groupsResponse.json()) as GroupAccess[];
-      const currentGroup = groups.find((group) => group.id === groupId);
-      if (!currentGroup) throw new Error("This group could not be found.");
       const results = (await response.json()) as Photo[];
       signal.throwIfAborted();
-      setIsOwner(currentGroup.is_owner);
       setPhotos(results);
       if (!["all", "no-faces", "unprocessed", "unsure"].includes(collectionId)) {
         void fetch(
@@ -327,7 +316,7 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
   }
 
   async function deleteSelectedPhotos() {
-    if (!isOwner || selectedPhotos.length === 0) return;
+    if (selectedPhotos.length === 0) return;
     const count = selectedPhotos.length;
     if (!window.confirm(`Delete ${count} selected ${count === 1 ? "photo" : "photos"} permanently? This cannot be undone.`)) return;
 
@@ -473,18 +462,16 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3" /></svg>
                         <span>{downloading ? "Preparing…" : selectedPhotos.length > 1 ? "Download as ZIP" : "Download"}</span>
                       </button>
-                      {isOwner && (
-                        <button
-                          className="ios-gallery-selection-menu-item is-destructive"
-                          type="button"
-                          onClick={() => void deleteSelectedPhotos()}
-                          disabled={selectedPhotos.length === 0 || deleting || downloading}
-                          aria-busy={deleting}
-                        >
-                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-                          <span>{deleting ? "Deleting…" : "Delete"}</span>
-                        </button>
-                      )}
+                      <button
+                        className="ios-gallery-selection-menu-item is-destructive"
+                        type="button"
+                        onClick={() => void deleteSelectedPhotos()}
+                        disabled={selectedPhotos.length === 0 || deleting || downloading}
+                        aria-busy={deleting}
+                      >
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+                        <span>{deleting ? "Deleting…" : "Delete"}</span>
+                      </button>
                       {downloadError && <p className="ios-gallery-selection-error" role="alert">{downloadError}</p>}
                       {deleteError && <p className="ios-gallery-selection-error" role="alert">{deleteError}</p>}
                     </SelectionPanel>
@@ -672,25 +659,23 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
                       </>
                     )}
                   </button>
-                  {isOwner && (
-                    <button
-                      ref={deleteButtonRef}
-                      className="ios-lightbox-action is-destructive"
-                      type="button"
-                      disabled={downloading || deleting}
-                      aria-busy={deleting}
-                      onClick={() => void deletePhoto(activePhoto)}
-                    >
-                      {deleting ? <LoadingLabel>Deleting…</LoadingLabel> : (
-                        <>
-                          <svg aria-hidden="true" className="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M3.5 5.5h13M7 5.5V3.8h6v1.7m2.5 0-.8 11H5.3l-.8-11m3.8 3v5m3.4-5v5" />
-                          </svg>
-                          Delete
-                        </>
-                      )}
-                    </button>
-                  )}
+                  <button
+                    ref={deleteButtonRef}
+                    className="ios-lightbox-action is-destructive"
+                    type="button"
+                    disabled={downloading || deleting}
+                    aria-busy={deleting}
+                    onClick={() => void deletePhoto(activePhoto)}
+                  >
+                    {deleting ? <LoadingLabel>Deleting…</LoadingLabel> : (
+                      <>
+                        <svg aria-hidden="true" className="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M3.5 5.5h13M7 5.5V3.8h6v1.7m2.5 0-.8 11H5.3l-.8-11m3.8 3v5m3.4-5v5" />
+                        </svg>
+                        Delete
+                      </>
+                    )}
+                  </button>
                   <button
                     ref={closeButtonRef}
                     className="ios-lightbox-action"

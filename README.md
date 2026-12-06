@@ -121,7 +121,7 @@ Add the frontend origin and its `/invite/*` path to Supabase Auth's allowed redi
 
 ### Database
 
-Groups are created by an owner. Owners can copy the group's current seven-day invite link at any time; the backend reuses it until expiry, then creates a new link on the next invite request. Signed-in users can reuse a link to join until it expires. Members can view, upload, and download group photos. Only the owner can delete the group or manage members. Group access is always checked against the verified Supabase JWT identity.
+Groups are created by an owner. Owners can copy the group's current seven-day invite link at any time; the backend reuses it until expiry, then creates a new link on the next invite request. Signed-in users can reuse a link to join until it expires. Members can view, upload, download, and delete any photo in their group. They can also merge and remove face groups. Only the owner can delete the group or manage members. Group access is always checked against the verified Supabase JWT identity.
 
 The Go API caches read results in process for up to one minute and clears the cache after successful writes. Ownership and membership checks always query PostgreSQL; changes made outside the API may take up to one minute to appear in cached lists.
 
@@ -140,7 +140,7 @@ Ensure the `groups` table includes the `owner_id` column before running the API.
 
 After creating the existing `groups` table, apply `server/migrations/005_group_sharing.sql` to add group membership and expiring invitation-token storage, then apply `server/migrations/006_recoverable_invite_tokens.sql` and `server/migrations/007_photo_upload_sessions.sql`. The backend keeps a hash for invite validation and stores the active token in plaintext so owners can copy the same link again. Existing hash-only links remain valid until expiry but cannot be copied again. Existing groups remain owned by their current owners and need no backfill. The `005`, `006`, and `007` down migrations refuse to discard active data.
 
-After the face-cluster schema from migrations `003` and `004` is installed, apply `server/migrations/008_manual_face_cluster_merges.sql`. It adds the manual-merge marker used to preserve owner-merged face groups during later reclustering. Deploy the updated API to all instances and drain older workers before exposing the frontend actions; older reclustering code does not preserve manual merges. The down migration refuses to discard manual merge state.
+After the face-cluster schema from migrations `003` and `004` is installed, apply `server/migrations/008_manual_face_cluster_merges.sql`. It adds the manual-merge marker used to preserve manually merged face groups during later reclustering. Deploy the updated API to all instances and drain older workers before exposing the frontend actions; older reclustering code does not preserve manual merges. The down migration refuses to discard manual merge state.
 
 The face worker writes one row per detected face to `face_embeddings` using `photo_id`, `group_id`, `bbox integer[]`, and `embedding vector(512)`. Migration `003_face_clusters.sql` adds its `cluster_id` link and creates `face_clusters`; migration `004_face_group_search_index.sql` supports exact nearest-face matching within each group. A processed photo with no embedding rows appears under **No faces**. Photos present before that migration are marked **Unprocessed** and are not automatically reprocessed. The extractor's detection score is not stored.
 
@@ -199,7 +199,7 @@ Set `FACE_EXTRACTOR_URL` to the extractor's base URL if it is not reachable at `
 - [x] Supabase PostgreSQL connection pool
 - [x] Groups API
 - [x] Direct uploads for thumbnails, previews, and originals
-- [x] Owner-scoped photo downloads
+- [x] Group-scoped photo downloads
 - [x] Face extraction worker and `pgvector` embedding storage
 - [x] Group-scoped face clustering and face/no-face collections for new uploads
 - [x] Supabase Google Sign-In and JWT verification middleware

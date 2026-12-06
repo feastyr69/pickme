@@ -258,23 +258,8 @@ func (h *UploadHandler) RemoveFaceGroups(w http.ResponseWriter, r *http.Request)
 }
 
 func (h *UploadHandler) mutateFaceGroups(w http.ResponseWriter, r *http.Request, merge bool) {
-	userID, ok := middleware.UserIDFromContext(r.Context())
+	groupID, ok := h.accessibleGroup(w, r)
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-	groupID, err := uuid.Parse(r.PathValue("id"))
-	if err != nil {
-		http.Error(w, "Invalid group ID", http.StatusBadRequest)
-		return
-	}
-	owned, err := h.Groups.UserOwnsGroup(r.Context(), userID, groupID.String())
-	if err != nil {
-		http.Error(w, "Failed to verify group", http.StatusInternalServerError)
-		return
-	}
-	if !owned {
-		http.NotFound(w, r)
 		return
 	}
 
@@ -307,10 +292,11 @@ func (h *UploadHandler) mutateFaceGroups(w http.ResponseWriter, r *http.Request,
 		seen[clusterIDs[index]] = struct{}{}
 	}
 
+	var err error
 	if merge {
-		err = h.Photos.MergeFaceClusters(r.Context(), groupID.String(), clusterIDs)
+		err = h.Photos.MergeFaceClusters(r.Context(), groupID, clusterIDs)
 	} else {
-		err = h.Photos.RemoveFaceClusters(r.Context(), groupID.String(), clusterIDs)
+		err = h.Photos.RemoveFaceClusters(r.Context(), groupID, clusterIDs)
 	}
 	if err != nil {
 		switch {
@@ -609,7 +595,7 @@ func (h *UploadHandler) DeletePhoto(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid photo ID", http.StatusBadRequest)
 		return
 	}
-	photo, err := h.Photos.GetPhotoByIDForUser(r.Context(), photoID.String(), userID)
+	photo, err := h.Photos.GetPhotoByIDForMember(r.Context(), photoID.String(), userID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		http.NotFound(w, r)
 		return

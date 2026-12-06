@@ -18,14 +18,12 @@ const firstBlobStyle = { "--face-blob-clip": getFaceBlobClipPath("example-face-1
 const secondBlobStyle = { "--face-blob-clip": getFaceBlobClipPath("example-face-2") } as CSSProperties;
 
 type FaceGroupGuideProps = {
-  isOwner: boolean;
   canOpen: boolean;
   returnFocusRef: RefObject<HTMLElement | null>;
   fallbackFocusRef: RefObject<HTMLElement | null>;
 };
 
 export default function FaceGroupGuide({
-  isOwner,
   canOpen,
   returnFocusRef,
   fallbackFocusRef,
@@ -151,12 +149,8 @@ export default function FaceGroupGuide({
       </div>
       <p id="face-guide-description">
         {merge
-          ? isOwner
-            ? "Open the face-selection menu, select two or more groups for the same person, then choose Merge to combine them."
-            : "The group owner can select two or more face groups for the same person and choose Merge in the face-selection menu."
-          : isOwner
-            ? "Select one or more unwanted face groups and choose Remove in the face-selection menu. This permanently removes their face data. Their photos stay in All Photos."
-            : "The group owner can select unwanted face groups and choose Remove in the face-selection menu. This permanently removes their face data. Their photos stay in All Photos."}
+          ? "Open the face-selection menu, select two or more groups for the same person, then choose Merge to combine them."
+          : "Select one or more unwanted face groups and choose Remove in the face-selection menu. This permanently removes their face data. Their photos stay in All Photos."}
       </p>
       <div className="face-cluster-confirm-actions face-group-guide-actions">
         <button className="face-cluster-confirm-cancel face-group-guide-skip" type="button" onClick={dismiss}>

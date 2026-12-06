@@ -184,14 +184,6 @@ func (s *PhotoStore) GetPhotoByID(ctx context.Context, id string) (*Photo, error
 	return photo, nil
 }
 
-func (s *PhotoStore) GetPhotoByIDForUser(ctx context.Context, id, userID string) (*Photo, error) {
-	return scanPhoto(s.Pool.QueryRow(ctx, `
-		SELECT p.id, p.group_id, p.thumb_url, p.preview_url, p.original_key, p.status, p.created_at
-		FROM photos p JOIN groups g ON g.id = p.group_id
-		WHERE p.id = $1 AND g.owner_id = $2 AND g.deletion_requested_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > now())
-	`, id, userID))
-}
-
 func (s *PhotoStore) GetPhotoByIDForMember(ctx context.Context, id, userID string) (*Photo, error) {
 	return scanPhoto(s.Pool.QueryRow(ctx, `
 		SELECT p.id, p.group_id, p.thumb_url, p.preview_url, p.original_key, p.status, p.created_at
@@ -278,7 +270,11 @@ func (s *PhotoStore) DeletePhotoForUser(ctx context.Context, photoID, userID str
 	err = tx.QueryRow(ctx, `
 		DELETE FROM photos p
 		USING groups g
-		WHERE p.id = $1 AND p.group_id = g.id AND g.owner_id = $2
+		WHERE p.id = $1 AND p.group_id = g.id
+			AND g.deletion_requested_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > now())
+			AND (g.owner_id = $2 OR EXISTS (
+				SELECT 1 FROM group_members gm WHERE gm.group_id = g.id AND gm.user_id = $2
+			))
 		RETURNING p.group_id
 	`, photoID, userID).Scan(&groupID)
 	if errors.Is(err, pgx.ErrNoRows) {
