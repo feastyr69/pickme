@@ -252,13 +252,6 @@ html {
 .gallery-error{margin:52px auto;max-width:560px;padding:32px;background:var(--color-surface);border:1px solid var(--line);border-radius:20px}
 .gallery-error h1{font-size:2rem;margin-bottom:12px}
 .gallery-error .upload-button{margin-top:20px;text-decoration:none}
-.upload-queue{list-style:none;margin:0 0 28px;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--color-surface);overflow:hidden}
-.upload-queue-item{display:flex;gap:18px;justify-content:space-between;align-items:center;padding:11px 16px;min-height:46px}
-.upload-queue-item+.upload-queue-item{border-top:1px solid var(--line)}
-.upload-queue-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9rem}
-.upload-queue-status{flex:0 0 auto;font-size:.82rem;color:var(--muted)}
-.upload-done .upload-queue-status{color:var(--color-success)}
-.upload-error .upload-queue-status{color:var(--color-danger)}
 .photo-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:14px}
 .gallery-photo{position:relative;display:block;width:100%;padding:0;border:0;border-radius:16px;overflow:hidden;background:var(--color-surface-raised);aspect-ratio:1.08;cursor:zoom-in}
 .gallery-photo img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .25s ease}
@@ -287,7 +280,6 @@ html {
 .processing-note{color:var(--color-amber);font-weight:600}
 .processing-state{padding:18px 0}
 .processing-error{margin:0 0 18px;padding:12px 15px;border-radius:11px;background:var(--color-danger-soft);color:var(--color-danger);font-size:.9rem;line-height:1.5}
-.upload-processing .upload-queue-status{color:var(--color-amber)}
 .lightbox-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .download-button{min-height:44px;padding:0 15px;border:1px solid #ffffff70;border-radius:10px;background:var(--color-overlay-medium);color:white;font-weight:700}
 .download-button:hover:not(:disabled){background:var(--color-overlay-hover)}
@@ -299,7 +291,7 @@ html {
 .danger-button:hover:not(:disabled){color:var(--color-danger-pressed)}
 .danger-button:disabled{cursor:wait;opacity:.55}
 @media(prefers-reduced-motion:reduce){.ios-groups-page .animate-pulse,.ios-gallery-page .animate-pulse{animation:none!important}}
-@media(max-width:680px){.gallery-content{padding:30px 18px 60px}.gallery-heading{align-items:stretch;flex-direction:column;margin:28px 0 24px}.gallery-add{text-align:left}.gallery-add-button{width:100%}.member-management{padding:18px}.member-management-heading{align-items:stretch;flex-direction:column}.invite-create-button{width:100%}.photo-gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.gallery-photo{border-radius:11px;aspect-ratio:.9}.gallery-photo-date{opacity:1;left:6px;bottom:6px;padding:5px 7px;font-size:.68rem}.upload-queue-item{align-items:flex-start;flex-direction:column;gap:4px}.lightbox-backdrop{padding:14px}.lightbox{max-height:calc(100vh - 28px)}.lightbox-image{max-height:calc(100vh - 100px)}}
+@media(max-width:680px){.gallery-content{padding:30px 18px 60px}.gallery-heading{align-items:stretch;flex-direction:column;margin:28px 0 24px}.gallery-add{text-align:left}.gallery-add-button{width:100%}.member-management{padding:18px}.member-management-heading{align-items:stretch;flex-direction:column}.invite-create-button{width:100%}.photo-gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.gallery-photo{border-radius:11px;aspect-ratio:.9}.gallery-photo-date{opacity:1;left:6px;bottom:6px;padding:5px 7px;font-size:.68rem}.lightbox-backdrop{padding:14px}.lightbox{max-height:calc(100vh - 28px)}.lightbox-image{max-height:calc(100vh - 100px)}}
 @media(max-width:520px){.collection-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.collection-card{border-radius:13px}.collection-card-copy{padding:12px}.collection-card-copy h2{font-size:.98rem}.collection-card-copy p{font-size:.76rem}.collection-badge{right:8px;top:8px;min-width:30px;height:30px}.lightbox-toolbar{align-items:flex-start;flex-direction:column}.lightbox-actions{width:100%;justify-content:space-between}}
 
 :root {

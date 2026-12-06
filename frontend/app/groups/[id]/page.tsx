@@ -65,6 +65,7 @@ type FaceClusterAction = "merge" | "remove";
 
 const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+const photoProcessingFailure = "Photo processing failed";
 const maxFileSize = 10 * 1024 * 1024;
 const maxConcurrentPhotoUploads = 3;
 const faceCoverAspectRatio = 1;
@@ -244,12 +245,17 @@ function GroupGallery({ groupId }: { groupId: string }) {
     }
 
     let hasNewFailure = false;
+    let hasNewProcessingFailure = false;
     let hasNewCompletion = false;
     for (const upload of uploads) {
       const previous = previousUploadStates.current.get(upload.id);
       if (upload.state === "error" && previous !== "error" && !notifiedUploadErrors.current.has(upload.id)) {
         notifiedUploadErrors.current.add(upload.id);
-        hasNewFailure = true;
+        if (upload.message === photoProcessingFailure) {
+          hasNewProcessingFailure = true;
+        } else {
+          hasNewFailure = true;
+        }
       } else if (upload.state === "done" && previous === "processing") {
         hasNewCompletion = true;
       }
@@ -258,7 +264,11 @@ function GroupGallery({ groupId }: { groupId: string }) {
     }
     if (hasNewFailure && !uploadBatchNotice.current.error) {
       uploadBatchNotice.current.error = true;
-      showToast("Some photos need attention.", "error");
+      showToast("Some photos couldn’t be uploaded. Select them again to retry.", "error");
+    }
+    if (hasNewProcessingFailure) {
+      uploadBatchNotice.current.error = true;
+      showToast("Some uploaded photos couldn’t be processed.", "error");
     }
     if (hasNewCompletion && active.length === 0 && !uploadBatchNotice.current.completion) {
       uploadBatchNotice.current.completion = true;
@@ -494,7 +504,7 @@ function GroupGallery({ groupId }: { groupId: string }) {
         current.map((upload) => {
           if (!upload.photoId) return upload;
           if (result.failed_photo_ids.includes(upload.photoId)) {
-            return { ...upload, state: "error", message: "Photo processing failed" };
+            return { ...upload, state: "error", message: photoProcessingFailure };
           }
           if (
             result.pending_photo_ids.includes(upload.photoId) ||
@@ -598,8 +608,9 @@ function GroupGallery({ groupId }: { groupId: string }) {
     let cancelled = false;
     setUploadQueueLoaded(false);
     void loadUploads(userId, groupId)
-      .then(async (storedUploads) => {
+      .then(async (savedUploads) => {
         if (cancelled) return;
+        const storedUploads = savedUploads.filter((upload) => upload.state !== "error");
         const restored: UploadItem[] = storedUploads.map((stored) => ({
           id: stored.id,
           name: stored.name,
@@ -647,7 +658,7 @@ function GroupGallery({ groupId }: { groupId: string }) {
       .catch((storageError: unknown) => {
         if (!cancelled) {
           console.error("Could not restore photo upload queue", storageError);
-          showToast("Some photos could not be restored.", "error");
+          showToast("Some photos couldn’t be restored. Select them again to retry.", "error");
           setUploadQueueLoaded(true);
         }
       });
@@ -658,7 +669,11 @@ function GroupGallery({ groupId }: { groupId: string }) {
 
   useEffect(() => {
     for (const upload of uploads) {
-      if (upload.state === "done" && upload.userId) {
+      if (
+        upload.userId &&
+        (upload.state === "done" ||
+          (upload.state === "error" && upload.message === photoProcessingFailure))
+      ) {
         void removeUpload(`${upload.userId}:${groupId}:${upload.id}`).catch(() => undefined);
       }
     }
@@ -769,7 +784,7 @@ function GroupGallery({ groupId }: { groupId: string }) {
       try {
         await saveUpload({ ...stored, state: "error", message });
       } catch {
-        // The visible error still lets the user know this item needs attention.
+        // The in-memory error still triggers a toast.
       }
     }
   }
@@ -798,62 +813,32 @@ function GroupGallery({ groupId }: { groupId: string }) {
     }
   }
 
-  async function retryUpload(upload: UploadItem) {
-    if (!upload.file || !upload.userId || queuedOrRunningUploadIDs.current.has(upload.id)) return;
-    const queued = { ...upload, state: "queued" as const, message: "Waiting to upload…" };
-    setUploads((current) => current.map((item) => (item.id === upload.id ? queued : item)));
-    try {
-      await saveUpload({
-        key: `${upload.userId}:${groupId}:${upload.id}`,
-        userId: upload.userId,
-        groupId,
-        id: upload.id,
-        name: upload.name,
-        file: upload.file,
-        photoId: upload.photoId ?? upload.id,
-        state: "queued",
-      });
-    } catch (storageError) {
-      setUploads((current) =>
-        current.map((item) =>
-          item.id === upload.id
-            ? { ...item, state: "error", message: "Could not save this photo for upload recovery." }
-            : item,
-        ),
-      );
-      return;
-    }
-    enqueueUpload(queued);
-    pumpUploads();
-  }
-
   async function handleFilesSelected(files: FileList | File[]) {
     const selectedFiles = Array.from(files);
     if (!selectedFiles.length) return;
 
-    const jobs = selectedFiles.map((file) => ({ id: crypto.randomUUID(), file }));
-    const initial = jobs.map(({ id, file }): UploadItem => {
-      if (!allowedTypes.has(file.type))
-        return {
-          id,
-          name: file.name,
-          state: "error",
-          message: "Choose a JPEG, PNG, or WebP image.",
-        };
-      if (file.size <= 0 || file.size > maxFileSize)
-        return {
-          id,
-          name: file.name,
-          state: "error",
-          message: "Image must be no larger than 10 MB.",
-        };
-      return { id, name: file.name, file, userId, state: "queued" };
-    });
-    setUploads((current) => [...current, ...initial]);
-    const valid = jobs.filter(
-      ({ file }) => allowedTypes.has(file.type) && file.size > 0 && file.size <= maxFileSize,
-    );
+    const unsupported = selectedFiles.some((file) => !allowedTypes.has(file.type));
+    const invalidSize = selectedFiles.some((file) => file.size <= 0 || file.size > maxFileSize);
+    if (unsupported || invalidSize) {
+      showToast("Choose non-empty JPEG, PNG, or WebP images up to 10 MB.", "error");
+    }
+
+    const valid = selectedFiles
+      .filter((file) => allowedTypes.has(file.type) && file.size > 0 && file.size <= maxFileSize)
+      .map((file) => ({ id: crypto.randomUUID(), file }));
     if (!valid.length) return;
+
+    uploadBatchNotice.current = { error: false, completion: false };
+    setUploads((current) => [
+      ...current,
+      ...valid.map(({ id, file }): UploadItem => ({
+        id,
+        name: file.name,
+        file,
+        userId,
+        state: "queued",
+      })),
+    ]);
 
     await Promise.all(
       valid.map(async ({ id, file }) => {
@@ -1283,37 +1268,6 @@ function GroupGallery({ groupId }: { groupId: string }) {
                   <p>Drop your photos here, or click anywhere to browse.</p>
                 </div>
               </label>
-
-              {uploads.some((upload) => upload.state === "error" && upload.file && upload.userId) && (
-                <motion.ul
-                  className="upload-queue"
-                  aria-label="Uploads needing retry"
-                  layout={!shouldReduceMotion}
-                >
-                  <AnimatePresence initial={false}>
-                    {uploads.filter((upload) => upload.state === "error" && upload.file && upload.userId).map((upload) => (
-                      <motion.li
-                        className="upload-queue-item"
-                        key={upload.id}
-                        layout={!shouldReduceMotion}
-                        initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
-                        transition={{
-                          duration: shouldReduceMotion ? 0 : 0.22,
-                          ease: [0.22, 1, 0.36, 1],
-                        }}
-                      >
-                        <span className="upload-queue-status">
-                          <button type="button" aria-label="Retry photo upload" onClick={() => void retryUpload(upload)}>
-                            Retry upload
-                          </button>
-                        </span>
-                      </motion.li>
-                    ))}
-                  </AnimatePresence>
-                </motion.ul>
-              )}
             </motion.section>
 
             {typeof document !== "undefined" &&
