@@ -2691,3 +2691,93 @@
   display: block;
   color: var(--color-muted);
 }
+
+@media (width < 390px) {
+  .ios-topbar {
+    height: 60px;
+    padding-inline: 14px;
+  }
+
+  .group-picker-panel,
+  .group-drawer-panel {
+    padding-inline: 14px;
+  }
+
+  .group-picker-header,
+  .group-drawer-panel .group-drawer-header {
+    gap: 12px;
+    padding-bottom: 10px;
+  }
+
+  .group-picker-header h1,
+  .group-drawer-panel .group-drawer-header h2 {
+    font-size: 1.45rem;
+  }
+
+  .group-picker-create {
+    margin-top: 14px;
+    padding: 12px;
+  }
+
+  .group-picker-item,
+  .group-picker-skeleton {
+    min-height: 60px;
+    padding-block: 7px;
+  }
+
+  .ios-group-page .gallery-content,
+  .ios-gallery-content {
+    padding-top: 12px;
+    padding-left: max(14px, env(safe-area-inset-left));
+    padding-right: max(14px, env(safe-area-inset-right));
+  }
+
+  .ios-group-page .group-page-navigation {
+    margin-bottom: 8px;
+  }
+
+  .ios-group-page .gallery-heading,
+  .ios-gallery-page .ios-gallery-heading {
+    gap: 12px;
+  }
+
+  .ios-gallery-page .ios-gallery-heading {
+    margin-block: 12px;
+  }
+
+  .ios-group-page .gallery-heading h1,
+  .ios-gallery-title-row h1 {
+    font-size: clamp(1.8rem, 8.5vw, 2.1rem);
+    overflow-wrap: anywhere;
+  }
+
+  .ios-group-page .photo-upload-card {
+    padding: 12px;
+  }
+
+  .ios-group-page .photo-dropzone {
+    min-height: 128px;
+    padding-block: 10px;
+  }
+
+  .ios-group-page .face-section-heading-row {
+    margin-top: 18px;
+  }
+
+  .ios-group-page .face-cover-shell {
+    margin-bottom: 18px;
+  }
+
+  .group-page-loading > :first-child {
+    height: 36px;
+  }
+
+  .group-page-loading > :nth-child(2),
+  .group-page-loading > .photo-upload-card + div {
+    margin-block: 10px 20px;
+  }
+
+  .ios-photo-loading > div {
+    padding: 8px;
+  }
+}
