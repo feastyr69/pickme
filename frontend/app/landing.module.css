@@ -112,7 +112,11 @@
   }
 
   .hero:has(> :global(#landing-title)) .google {
-    width: min(100%, 196px);
+    gap: 8px;
+    width: max-content;
+    max-width: 100%;
+    border-color: var(--color-border);
+    white-space: nowrap;
   }
 
   .portrait {
