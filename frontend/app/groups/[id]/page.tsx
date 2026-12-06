@@ -18,6 +18,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import SelectionPanel from "../../../components/SelectionPanel";
 import FaceGroupGuide from "../../../components/FaceGroupGuide";
+import LinkPendingStatus from "../../../components/LinkPendingStatus";
 import GroupPickerDrawer from "../../../components/GroupPickerDrawer";
 import { LoadingLabel, Skeleton, Spinner } from "../../../components/Loading";
 import SlowServerNotice from "../../../components/SlowServerNotice";
@@ -1765,10 +1766,12 @@ function GroupGallery({ groupId }: { groupId: string }) {
                   variants={{ hidden: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0 } }}
                 >
                   <Link
-                    className="collection-card"
+                    className="collection-card relative"
                     href={`/groups/${encodeURIComponent(groupId)}/gallery/all`}
+                    prefetch={true}
                     aria-label={`View all ${overview.photo_count} photos`}
                   >
+                    <LinkPendingStatus />
                     <div className="collection-cover no-face-cover">
                       <span aria-hidden="true">▧</span>
                       <span className="collection-badge">{overview.photo_count}</span>
@@ -2019,11 +2022,12 @@ function GroupGallery({ groupId }: { groupId: string }) {
                         </button>
                       ) : (
                         <Link
-                          className="face-collection-card"
+                          className="face-collection-card relative"
                           href={faceGroupHref}
                           aria-label={faceLabel}
                         >
                           {faceCardContent}
+                          <LinkPendingStatus />
                         </Link>
                       )}
                     </motion.div>
@@ -2056,9 +2060,10 @@ function GroupGallery({ groupId }: { groupId: string }) {
                   }
                 >
                   <Link
-                    className="collection-card"
+                    className="collection-card relative"
                     href={`/groups/${encodeURIComponent(groupId)}/gallery/no-faces`}
                   >
+                    <LinkPendingStatus />
                     <div className="collection-cover no-face-cover">
                       <span aria-hidden="true">◇</span>
                       <span className="collection-badge">{overview.no_face_count}</span>
@@ -2093,9 +2098,10 @@ function GroupGallery({ groupId }: { groupId: string }) {
                   }
                 >
                   <Link
-                    className="collection-card"
+                    className="collection-card relative"
                     href={`/groups/${encodeURIComponent(groupId)}/gallery/unprocessed`}
                   >
+                    <LinkPendingStatus />
                     <div className="collection-cover unprocessed-cover">
                       <span aria-hidden="true">…</span>
                       <span className="collection-badge">{overview.unprocessed_count}</span>
@@ -2109,7 +2115,8 @@ function GroupGallery({ groupId }: { groupId: string }) {
               )}
               {overview.unsure_count > 0 && (
                 <motion.div className="ios-collection-motion-wrap missed-faces-collection" key="possible-missed-faces">
-                  <Link className="collection-card" href={`/groups/${encodeURIComponent(groupId)}/gallery/unsure`}>
+                  <Link className="collection-card relative" href={`/groups/${encodeURIComponent(groupId)}/gallery/unsure`}>
+                    <LinkPendingStatus />
                     <div className="collection-cover unprocessed-cover">
                       <span aria-hidden="true">?</span>
                       <span className="collection-badge">{overview.unsure_count}</span>

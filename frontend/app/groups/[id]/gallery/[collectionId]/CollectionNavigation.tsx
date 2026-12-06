@@ -1,4 +1,5 @@
 import Link from "next/link";
+import LinkPendingStatus from "../../../../../components/LinkPendingStatus";
 
 export function collectionTitle(collectionId: string) {
   switch (collectionId) {
@@ -13,8 +14,9 @@ export function collectionTitle(collectionId: string) {
 export function CollectionBackLink({ groupId }: { groupId: string }) {
   return (
     <Link
-      className="ios-back-link inline-flex min-h-11 items-center gap-2 rounded-full pr-3 text-[14px] font-semibold text-[var(--color-muted)] transition-colors hover:text-[var(--color-primary-pressed)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
+      className="ios-back-link relative inline-flex min-h-11 items-center gap-2 rounded-full pr-3 text-[14px] font-semibold text-[var(--color-muted)] transition-colors hover:text-[var(--color-primary-pressed)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
       href={`/groups/${encodeURIComponent(groupId)}`}
+      prefetch={true}
     >
       <span
         className="grid size-8 place-items-center rounded-full bg-[var(--color-surface)] text-[var(--color-muted)] shadow-sm"
@@ -33,6 +35,7 @@ export function CollectionBackLink({ groupId }: { groupId: string }) {
         </svg>
       </span>
       Back to group
+      <LinkPendingStatus />
     </Link>
   );
 }

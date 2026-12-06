@@ -5,7 +5,8 @@ import { FormEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import LinkPendingStatus from "./LinkPendingStatus";
 import { LoadingLabel, Skeleton } from "./Loading";
 import SlowServerNotice from "./SlowServerNotice";
 import { supabase } from "../lib/supabase";
@@ -60,12 +61,19 @@ export default function GroupPickerDrawer({
   onOpenChange,
 }: GroupPickerDrawerProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const shouldReduceMotion = useReducedMotion();
   const [open, setOpen] = useState(standalone);
+  useEffect(() => {
+    if (!standalone) setOpen(false);
+  }, [pathname, standalone]);
   useLayoutEffect(() => {
     onOpenChange?.(open);
   }, [onOpenChange, open]);
   const [groups, setGroups] = useState<Group[]>([]);
+  const prefetchedGroupIDs = new Set(
+    groups.filter((group) => group.id !== currentGroupID).slice(0, 3).map((group) => group.id),
+  );
   const [token, setToken] = useState("");
   const [name, setName] = useState("");
   const [step, setStep] = useState<1 | 2>(1);
@@ -559,11 +567,13 @@ export default function GroupPickerDrawer({
               return (
                 <li key={group.id}>
                   <Link
-                    className={`group-picker-item${isCurrent ? " is-current" : ""}`}
+                    className={`group-picker-item relative${isCurrent ? " is-current" : ""}`}
                     href={`/groups/${encodeURIComponent(group.id)}`}
                     aria-current={isCurrent ? "page" : undefined}
-                    onClick={() => setOpen(false)}
+                    prefetch={prefetchedGroupIDs.has(group.id) ? true : undefined}
+                    onNavigate={isCurrent && !standalone ? () => setOpen(false) : undefined}
                   >
+                    <LinkPendingStatus />
                     <span className="group-picker-icon" aria-hidden="true">
                       <svg viewBox="0 0 24 24" fill="none">
                         <path d="M3.75 7.5h6l1.7 1.8h8.8a1.75 1.75 0 0 1 1.75 1.75v6.2A1.75 1.75 0 0 1 20.25 19h-16.5A1.75 1.75 0 0 1 2 17.25v-8A1.75 1.75 0 0 1 3.75 7.5Z" />
