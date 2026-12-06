@@ -190,6 +190,8 @@ function GroupGallery({ groupId }: { groupId: string }) {
     setInviteError("");
     setShowInviteLink(false);
   }, [groupPanelOpen, inviteBusy]);
+  const [leaving, setLeaving] = useState(false);
+  const [leaveError, setLeaveError] = useState("");
   const [memberBusy, setMemberBusy] = useState("");
   const [memberMenuID, setMemberMenuID] = useState("");
   const memberMenuRef = useRef<HTMLDivElement>(null);
@@ -1043,6 +1045,30 @@ function GroupGallery({ groupId }: { groupId: string }) {
     };
   }, [groupPanelOpen, memberMenuID]);
 
+  async function leaveGroup() {
+    if (!group || group.is_owner || leaving || uploading) return;
+    if (!window.confirm(`Leave “${group.name}”? You’ll lose access to the group. Photos you uploaded will stay in the group.`)) return;
+    setLeaving(true);
+    setLeaveError("");
+    try {
+      if (!supabase) throw new Error("Supabase is not configured.");
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      if (!data.session) throw new Error("Sign in before leaving this group.");
+      const { access_token, user } = data.session;
+      const response = await fetch(
+        `${api}/api/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(user.id)}`,
+        { method: "DELETE", headers: { Authorization: `Bearer ${access_token}` } },
+      );
+      if (!response.ok) throw new Error((await response.text()) || "Could not leave this group.");
+      showToast("You left the group.");
+      router.replace("/groups");
+    } catch (failure) {
+      setLeaveError(failure instanceof Error ? failure.message : "Could not leave this group.");
+      setLeaving(false);
+    }
+  }
+
   async function removeMember(member: GroupMember) {
     if (!window.confirm(`Remove ${member.display_name || "this member"} from the group?`)) return;
     setMemberBusy(member.user_id);
@@ -1499,7 +1525,7 @@ function GroupGallery({ groupId }: { groupId: string }) {
                           ))}
                         </ul>
 
-                        {group.is_owner && (
+                        {group.is_owner ? (
                           <footer className="group-drawer-footer">
                             <div className="group-drawer-danger-zone">
                               <div>
@@ -1532,6 +1558,31 @@ function GroupGallery({ groupId }: { groupId: string }) {
                                   {deleteError}
                                 </p>
                               )}
+                            </div>
+                          </footer>
+                        ) : (
+                          <footer className="group-drawer-footer">
+                            <div className="group-drawer-danger-zone">
+                              <div>
+                                <h3>Leave group</h3>
+                                <p>You’ll lose access. Photos you uploaded will stay in the group.</p>
+                              </div>
+                              <button
+                                className="group-drawer-delete-button"
+                                type="button"
+                                aria-label="Leave group"
+                                title="Leave group"
+                                disabled={leaving || uploading}
+                                aria-busy={leaving}
+                                onClick={() => void leaveGroup()}
+                              >
+                                {leaving ? <Spinner /> : (
+                                  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M11 4H5v16h6m3-12 4 4-4 4m-5-4h9" />
+                                  </svg>
+                                )}
+                              </button>
+                              {leaveError && <p className="error" role="alert">{leaveError}</p>}
                             </div>
                           </footer>
                         )}

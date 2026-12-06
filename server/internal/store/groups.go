@@ -190,13 +190,15 @@ func (s *GroupStore) ListGroupMembers(ctx context.Context, groupID string) ([]Gr
 	return members, nil
 }
 
-func (s *GroupStore) RemoveGroupMember(ctx context.Context, groupID, ownerID, memberID string) (bool, error) {
+func (s *GroupStore) RemoveGroupMember(ctx context.Context, groupID, actorID, memberID string) (bool, error) {
 	result, err := s.Pool.Exec(ctx, `
 		DELETE FROM group_members gm
 		USING groups g
 		WHERE gm.group_id = $1 AND gm.user_id = $2
-			AND g.id = gm.group_id AND g.owner_id = $3 AND g.deletion_requested_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > now())
-	`, groupID, memberID, ownerID)
+			AND g.id = gm.group_id AND g.owner_id <> gm.user_id
+			AND (g.owner_id = $3 OR gm.user_id = $3)
+			AND g.deletion_requested_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > now())
+	`, groupID, memberID, actorID)
 	if err != nil {
 		return false, fmt.Errorf("remove group member: %w", err)
 	}

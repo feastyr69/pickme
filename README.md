@@ -179,7 +179,7 @@ Set `FACE_EXTRACTOR_URL` to the extractor's base URL if it is not reachable at `
 | `DELETE` | `/api/groups/{id}` | Implemented | Delete an owned group and its stored photos |
 | `POST` | `/api/groups/{id}/invites` | Implemented | Return the active owner-only invite link or create one (reusable, expires after 7 days) |
 | `GET` | `/api/groups/{id}/members` | Implemented | List the group owner and members |
-| `DELETE` | `/api/groups/{id}/members/{memberID}` | Implemented | Remove a group member (owner-only) |
+| `DELETE` | `/api/groups/{id}/members/{memberID}` | Implemented | Remove a member as owner or leave as a member |
 | `GET` | `/api/invites/{token}` | Implemented | View an invite link after signing in |
 | `POST` | `/api/invites/{token}/accept` | Implemented | Accept a link and join a group |
 | `POST` | `/api/uploads/presign` | Implemented | Request direct upload URLs for a group |
