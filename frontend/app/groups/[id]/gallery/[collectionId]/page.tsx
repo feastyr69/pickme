@@ -1,5 +1,7 @@
 "use client";
 
+import PhotoSkeleton from "./PhotoSkeleton";
+
 import { initialReadError, initialReadSignal } from "../../../../../lib/initialRead";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
@@ -522,22 +524,7 @@ export default function CollectionGalleryPage() {
         )}
         {loading && <SlowServerNotice key={`${groupId}:${collectionId}:${readAttempt}`} />}
         {loading ? (
-          <div
-            className="ios-photo-loading grid grid-cols-2 gap-x-2.5 gap-y-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4"
-            role="status"
-            aria-label="Loading photos"
-            aria-busy="true"
-          >
-            {[0, 1, 2, 3, 4, 5, 6, 7].map((item) => (
-              <div
-                className="aspect-square rounded-[20px] border border-black/[0.045] bg-[var(--color-surface)] p-2.5 shadow-sm"
-                key={item}
-                aria-hidden="true"
-              >
-                <Skeleton className="size-full rounded-[14px]" />
-              </div>
-            ))}
-          </div>
+          <PhotoSkeleton />
         ) : error ? (
           <motion.div
             className="ios-gallery-state mx-auto mt-12 max-w-[520px] rounded-[28px] border border-[var(--color-border)] bg-[var(--color-surface)] px-6 py-10 text-center shadow-[var(--shadow-elevation-1)] sm:px-10 sm:py-12"

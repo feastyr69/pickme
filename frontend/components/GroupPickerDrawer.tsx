@@ -605,7 +605,11 @@ export default function GroupPickerDrawer({
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-controls="group-picker-dialog"
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            setLoading(true);
+            setError("");
+            setOpen(true);
+          }}
         >
           <svg
             viewBox="0 0 24 24"

@@ -1,5 +1,7 @@
 "use client";
 
+import GroupSkeleton from "./GroupSkeleton";
+
 import { initialReadError, initialReadSignal } from "../../../lib/initialRead";
 import {
   type ChangeEvent,
@@ -18,7 +20,7 @@ import SelectionPanel from "../../../components/SelectionPanel";
 import FaceGroupGuide from "../../../components/FaceGroupGuide";
 import GroupHeader from "../../../components/GroupHeader";
 import GroupPickerDrawer from "../../../components/GroupPickerDrawer";
-import { LoadingLabel, Skeleton, Spinner } from "../../../components/Loading";
+import { LoadingLabel, Spinner } from "../../../components/Loading";
 import SlowServerNotice from "../../../components/SlowServerNotice";
 import { getFaceBlobClipPath } from "../../../lib/faceBlob";
 import { supabase } from "../../../lib/supabase";
@@ -1191,29 +1193,7 @@ export default function GroupGalleryPage() {
         </div>
         {loading && <SlowServerNotice key={`${groupId}:${readAttempt}`} />}
         {loading ? (
-          <div
-            className="group-page-loading"
-            role="status"
-            aria-label="Loading group"
-            aria-busy="true"
-          >
-            <Skeleton className="h-11 w-2/3 max-w-[440px] rounded-xl" />
-            <Skeleton className="mb-7 mt-3 h-4 w-36 rounded-md" />
-            <div className="photo-upload-card">
-              <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex-1">
-                  <Skeleton className="h-6 w-36 rounded-md" />
-                  <Skeleton className="mt-2 h-4 w-56 max-w-full rounded-md" />
-                </div>
-                <Skeleton className="h-12 w-44 rounded-[14px]" />
-              </div>
-            </div>
-            <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {[0, 1, 2, 3].map((item) => (
-                <Skeleton className="aspect-square rounded-[22px]" key={item} />
-              ))}
-            </div>
-          </div>
+          <GroupSkeleton />
         ) : expired ? (
           <div className="gallery-empty" role="status">
             <h2>This group has expired</h2>
