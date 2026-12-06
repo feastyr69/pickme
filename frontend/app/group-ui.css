@@ -2118,6 +2118,7 @@
 @media (max-width: 680px) {
   .group-picker-panel {
     width: min(calc(100% - 14px), 440px);
+    padding-block: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-bottom));
     padding-right: 20px;
     padding-left: 20px;
     border-radius: 0 24px 24px 0;
@@ -2127,19 +2128,23 @@
     width: min(100%, 440px);
   }
 
+  .group-picker-header {
+    padding-bottom: 14px;
+  }
+
   .ios-group-page .gallery-content {
-    padding: 28px max(18px, env(safe-area-inset-left)) calc(64px + env(safe-area-inset-bottom));
+    padding: 16px max(18px, env(safe-area-inset-left)) calc(64px + env(safe-area-inset-bottom));
   }
 
   .ios-group-page .gallery-heading {
     align-items: flex-start;
     gap: 16px;
-    margin: 0 0 20px;
+    margin: 0 0 12px;
     text-align: left;
   }
 
   .ios-group-page .group-page-navigation {
-    margin-bottom: 20px;
+    margin-bottom: 12px;
   }
 
   .ios-group-page .gallery-heading > div:first-child {
@@ -2187,7 +2192,7 @@
 
   .ios-group-page .all-photos-option {
     display: block;
-    margin-top: 18px;
+    margin-top: 12px;
   }
 
   .ios-group-page .all-photos-option > .ios-collection-motion-wrap {

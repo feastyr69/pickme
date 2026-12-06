@@ -371,7 +371,7 @@ export default function CollectionGalleryPage() {
     <main className="ios-gallery-page min-h-screen bg-[var(--color-canvas)] text-[var(--color-ink)]">
       <GroupHeader href={`/groups?current=${encodeURIComponent(groupId)}`} onSignOut={signOut} />
       <section
-        className="ios-gallery-content mx-auto w-full max-w-[1240px] px-5 pb-20 pt-7 sm:px-8 sm:pt-10 lg:px-12"
+        className="ios-gallery-content mx-auto w-full max-w-[1240px] px-5 pb-20 pt-4 sm:px-8 sm:pt-10 lg:px-12"
         aria-labelledby="gallery-title"
       >
         <div className="collection-navigation">
@@ -400,7 +400,7 @@ export default function CollectionGalleryPage() {
           <GroupPickerDrawer currentGroupID={groupId} />
         </div>
         <motion.div
-          className="ios-gallery-heading mb-7 mt-8 flex flex-col justify-between gap-5 sm:mb-9 sm:mt-10 sm:flex-row sm:items-end"
+          className="ios-gallery-heading mb-4 mt-4 flex flex-col justify-between gap-5 sm:mb-9 sm:mt-10 sm:flex-row sm:items-end"
           initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: shouldReduceMotion ? 0 : 0.4, ease: [0.22, 1, 0.36, 1] }}
@@ -523,7 +523,7 @@ export default function CollectionGalleryPage() {
         {loading && <SlowServerNotice key={`${groupId}:${collectionId}:${readAttempt}`} />}
         {loading ? (
           <div
-            className="ios-photo-loading grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4"
+            className="ios-photo-loading grid grid-cols-2 gap-x-2.5 gap-y-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4"
             role="status"
             aria-label="Loading photos"
             aria-busy="true"
@@ -597,7 +597,7 @@ export default function CollectionGalleryPage() {
           </motion.div>
         ) : (
           <motion.div
-            className="ios-photo-gallery grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5"
+            className="ios-photo-gallery grid grid-cols-2 gap-x-2.5 gap-y-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5"
             aria-label={`${title} gallery`}
             role="group"
             initial="hidden"
