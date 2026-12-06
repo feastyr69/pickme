@@ -2719,10 +2719,14 @@
     margin-block: 12px;
   }
 
-  .ios-group-page .gallery-heading h1,
   .ios-gallery-title-row h1 {
-    font-size: clamp(1.8rem, 8.5vw, 2.1rem);
     overflow-wrap: anywhere;
+  }
+
+  .ios-gallery-page .ios-gallery-heading.is-all-photos {
+    margin-top: 20px;
+    margin-bottom: 0;
+    padding-bottom: 20px;
   }
 
   .ios-group-page .photo-upload-card {

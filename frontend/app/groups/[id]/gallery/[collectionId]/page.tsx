@@ -366,6 +366,15 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
     }
   }
 
+  const isAllPhotos = collectionId === "all";
+  const photoCount = loading ? (
+    <Skeleton className="mt-3 h-4 w-20 rounded-md" />
+  ) : error ? null : (
+    <p className="mt-3 text-[15px] font-medium text-[var(--color-muted)]">
+      {photos.length} {photos.length === 1 ? "photo" : "photos"}
+    </p>
+  );
+
   return (
     <main className="ios-gallery-page min-h-screen bg-[var(--color-canvas)] text-[var(--color-ink)]">
       <section
@@ -377,7 +386,7 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
           <GroupPickerDrawer currentGroupID={groupId} />
         </div>
         <motion.div
-          className="ios-gallery-heading mb-4 mt-4 flex flex-col justify-between gap-5 sm:mb-9 sm:mt-10 sm:flex-row sm:items-end"
+          className={`ios-gallery-heading mb-4 mt-4 flex flex-col justify-between gap-5 sm:mb-9 sm:mt-10 sm:flex-row sm:items-end${isAllPhotos ? " is-all-photos" : ""}`}
           initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: shouldReduceMotion ? 0 : 0.4, ease: [0.22, 1, 0.36, 1] }}
@@ -404,14 +413,10 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
                 </span>
               )}
             </div>
-            {loading && <Skeleton className="mt-3 h-4 w-20 rounded-md" />}
-            {!loading && !error && (
-              <p className="mt-3 text-[15px] font-medium text-[var(--color-muted)]">
-                {photos.length} {photos.length === 1 ? "photo" : "photos"}
-              </p>
-            )}
+            {!isAllPhotos && photoCount}
           </div>
         </motion.div>
+        {isAllPhotos && photoCount}
         {!loading && !error && photos.length > 0 && (
           <div className="ios-gallery-selection-controls" ref={selectionControlsRef}>
             <button
