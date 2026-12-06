@@ -1,16 +1,22 @@
 import asyncio
+import hmac
+import os
 from contextlib import asynccontextmanager
 
 import cv2
 import httpx
 import numpy as np
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from insightface.app import FaceAnalysis
 from pydantic import BaseModel
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    api_key = os.environ.get("FACE_EXTRACTOR_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("FACE_EXTRACTOR_API_KEY must be set")
+    app.state.api_key = api_key.encode()
     app.state.face_app = FaceAnalysis(name="buffalo_l", providers=["CPUExecutionProvider"])
     app.state.face_app.prepare(ctx_id=-1, det_size=(640, 640))
     app.state.inference_semaphore = asyncio.Semaphore(2)
@@ -29,7 +35,19 @@ class ExtractRequest(BaseModel):
 async def health_check():
     return {"status": "healthy"}
 
-@app.post("/extract")
+async def require_api_key(request: Request):
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    if scheme.lower() != "bearer" or not hmac.compare_digest(
+        token.encode(), request.app.state.api_key
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid extractor credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
+@app.post("/extract", dependencies=[Depends(require_api_key)])
 async def extract_faces(request: Request, payload: ExtractRequest):
     resp = await request.app.state.http_client.get(payload.image_url)
     if resp.status_code != 200:

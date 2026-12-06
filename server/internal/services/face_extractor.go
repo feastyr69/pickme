@@ -26,10 +26,15 @@ type FaceExtractor interface {
 
 type FaceExtractorClient struct {
 	endpoint string
+	apiKey   string
 	client   *http.Client
 }
 
-func NewFaceExtractorClient(baseURL string) (*FaceExtractorClient, error) {
+func NewFaceExtractorClient(baseURL, apiKey string) (*FaceExtractorClient, error) {
+	apiKey = strings.TrimSpace(apiKey)
+	if apiKey == "" {
+		return nil, fmt.Errorf("FACE_EXTRACTOR_API_KEY must be set")
+	}
 	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	if baseURL == "" {
 		baseURL = "http://localhost:8000"
@@ -40,7 +45,13 @@ func NewFaceExtractorClient(baseURL string) (*FaceExtractorClient, error) {
 	}
 	return &FaceExtractorClient{
 		endpoint: baseURL + "/extract",
-		client:   &http.Client{Timeout: 90 * time.Second},
+		apiKey:   apiKey,
+		client: &http.Client{
+			Timeout: 90 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		},
 	}, nil
 }
 
@@ -56,6 +67,7 @@ func (c *FaceExtractorClient) Extract(ctx context.Context, imageURL string) ([]D
 		return nil, fmt.Errorf("create face extraction request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+c.apiKey)
 
 	resp, err := c.client.Do(req)
 	if err != nil {

@@ -51,7 +51,7 @@ func main() {
 
 	//worker setup
 
-	faceExtractor, err := services.NewFaceExtractorClient(os.Getenv("FACE_EXTRACTOR_URL"))
+	faceExtractor, err := services.NewFaceExtractorClient(os.Getenv("FACE_EXTRACTOR_URL"), os.Getenv("FACE_EXTRACTOR_API_KEY"))
 	if err != nil {
 		log.Fatalf("Face extractor setup failed: %v", err)
 	}

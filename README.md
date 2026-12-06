@@ -165,7 +165,9 @@ Run the face extractor separately with its Python dependencies installed:
 uvicorn main:app --app-dir ai --host 0.0.0.0 --port 8000
 ```
 
-Set `FACE_EXTRACTOR_URL` to the extractor's base URL if it is not reachable at `http://localhost:8000`.
+Set `FACE_EXTRACTOR_API_KEY` to the same secret in both services before starting them. Generate a key with `openssl rand -hex 32` and store it in your runtime environment. For Compose, set it in the root `.env`. For standalone development, set it in the Go API environment and export it in the shell that starts Uvicorn. The API sends the key as a bearer token on `POST /extract`. Health probes can call `GET /health` without a key.
+
+Set `FACE_EXTRACTOR_URL` to the extractor's base URL if it is not reachable at `http://localhost:8000`. Use an HTTPS URL for a hosted extractor and configure the key as a runtime secret on the hosting platform. Deploy the backend with the key first, then deploy the updated extractor with the same key. Rejected requests skip the image download and inference. Your hosting provider may still charge for requests that reach or wake the container.
 
 ## API endpoints
 
