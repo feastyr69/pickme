@@ -392,7 +392,7 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
           transition={{ duration: shouldReduceMotion ? 0 : 0.4, ease: [0.22, 1, 0.36, 1] }}
         >
           <div className="ios-gallery-heading-main">
-            <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.14em] text-[var(--color-muted)]">
+            <p className="ios-gallery-eyebrow mb-2 text-[12px] font-semibold uppercase tracking-[0.14em] text-[var(--color-muted)]">
               Photo collection
             </p>
             <div className="ios-gallery-title-row">
@@ -416,78 +416,82 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
             {!isAllPhotos && photoCount}
           </div>
         </motion.div>
-        {isAllPhotos && photoCount}
-        {!loading && !error && photos.length > 0 && (
-          <div className="ios-gallery-selection-controls" ref={selectionControlsRef}>
-            <button
-              ref={selectionToggleRef}
-              className={`ios-gallery-selection-toggle${selectionMenuOpen ? " is-open" : ""}`}
-              type="button"
-              aria-label={selectionMenuOpen ? "Close photo selection" : "Select photos"}
-              aria-expanded={selectionMenuOpen}
-              aria-controls="ios-gallery-selection-menu"
-              onClick={() => {
-                if (selectionMenuOpen) stopPhotoSelection();
-                else {
-                  setSelectedPhotoIDs(new Set());
-                  setDeleteError("");
-                  setSelectionMode(true);
-                  setSelectionMenuOpen(true);
-                }
-              }}
-            >
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.svg
-                  key={selectionMenuOpen ? "close" : "select"}
-                  viewBox="0 0 26 26"
-                  aria-hidden="true"
-                  initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.72, rotate: selectionMenuOpen ? -35 : 35 }}
-                  animate={{ opacity: 1, scale: 1, rotate: 0 }}
-                  exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.72, rotate: selectionMenuOpen ? 35 : -35 }}
-                  transition={shouldReduceMotion ? { duration: 0.1 } : { type: "spring", stiffness: 420, damping: 28, mass: 0.75 }}
+        {(!isAllPhotos || photoCount) && (
+          <div className={isAllPhotos ? "ios-all-photos-toolbar" : undefined}>
+            {isAllPhotos && photoCount}
+            {!loading && !error && photos.length > 0 && (
+              <div className="ios-gallery-selection-controls" ref={selectionControlsRef}>
+                <button
+                  ref={selectionToggleRef}
+                  className={`ios-gallery-selection-toggle${selectionMenuOpen ? " is-open" : ""}`}
+                  type="button"
+                  aria-label={selectionMenuOpen ? "Close photo selection" : "Select photos"}
+                  aria-expanded={selectionMenuOpen}
+                  aria-controls="ios-gallery-selection-menu"
+                  onClick={() => {
+                    if (selectionMenuOpen) stopPhotoSelection();
+                    else {
+                      setSelectedPhotoIDs(new Set());
+                      setDeleteError("");
+                      setSelectionMode(true);
+                      setSelectionMenuOpen(true);
+                    }
+                  }}
                 >
-                  {selectionMenuOpen ? <path d="m7 7 12 12M19 7 7 19" /> : <>
-                    <path d="M10.5 3.75h7.75A2.75 2.75 0 0 1 21 6.5v8.75" />
-                    <rect x="4.25" y="8.25" width="13.5" height="14.25" rx="3.25" />
-                    <path d="m7.5 15 2.5 2.5 5-5" />
-                  </>}
-                </motion.svg>
-              </AnimatePresence>
-            </button>
-            <AnimatePresence>
-              {selectionMenuOpen && (
-                <SelectionPanel id="ios-gallery-selection-menu" className="ios-gallery-selection-menu" label="Photo selection actions">
-                  <div className="ios-gallery-selection-menu-heading">
-                    <span>Select photos</span>
-                    <span>{selectedPhotos.length} selected</span>
-                  </div>
-                  <button
-                    className="ios-gallery-selection-menu-item"
-                    type="button"
-                    onClick={() => void downloadSelectedPhotos()}
-                    disabled={selectedPhotos.length === 0 || downloading || deleting}
-                    aria-busy={downloading}
-                  >
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3" /></svg>
-                    <span>{downloading ? "Preparing…" : selectedPhotos.length > 1 ? "Download as ZIP" : "Download"}</span>
-                  </button>
-                  {isOwner && (
-                    <button
-                      className="ios-gallery-selection-menu-item is-destructive"
-                      type="button"
-                      onClick={() => void deleteSelectedPhotos()}
-                      disabled={selectedPhotos.length === 0 || deleting || downloading}
-                      aria-busy={deleting}
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.svg
+                      key={selectionMenuOpen ? "close" : "select"}
+                      viewBox="0 0 26 26"
+                      aria-hidden="true"
+                      initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.72, rotate: selectionMenuOpen ? -35 : 35 }}
+                      animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                      exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.72, rotate: selectionMenuOpen ? 35 : -35 }}
+                      transition={shouldReduceMotion ? { duration: 0.1 } : { type: "spring", stiffness: 420, damping: 28, mass: 0.75 }}
                     >
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-                      <span>{deleting ? "Deleting…" : "Delete"}</span>
-                    </button>
+                      {selectionMenuOpen ? <path d="m7 7 12 12M19 7 7 19" /> : <>
+                        <path d="M10.5 3.75h7.75A2.75 2.75 0 0 1 21 6.5v8.75" />
+                        <rect x="4.25" y="8.25" width="13.5" height="14.25" rx="3.25" />
+                        <path d="m7.5 15 2.5 2.5 5-5" />
+                      </>}
+                    </motion.svg>
+                  </AnimatePresence>
+                </button>
+                <AnimatePresence>
+                  {selectionMenuOpen && (
+                    <SelectionPanel id="ios-gallery-selection-menu" className="ios-gallery-selection-menu" label="Photo selection actions">
+                      <div className="ios-gallery-selection-menu-heading">
+                        <span>Select photos</span>
+                        <span>{selectedPhotos.length} selected</span>
+                      </div>
+                      <button
+                        className="ios-gallery-selection-menu-item"
+                        type="button"
+                        onClick={() => void downloadSelectedPhotos()}
+                        disabled={selectedPhotos.length === 0 || downloading || deleting}
+                        aria-busy={downloading}
+                      >
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3" /></svg>
+                        <span>{downloading ? "Preparing…" : selectedPhotos.length > 1 ? "Download as ZIP" : "Download"}</span>
+                      </button>
+                      {isOwner && (
+                        <button
+                          className="ios-gallery-selection-menu-item is-destructive"
+                          type="button"
+                          onClick={() => void deleteSelectedPhotos()}
+                          disabled={selectedPhotos.length === 0 || deleting || downloading}
+                          aria-busy={deleting}
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+                          <span>{deleting ? "Deleting…" : "Delete"}</span>
+                        </button>
+                      )}
+                      {downloadError && <p className="ios-gallery-selection-error" role="alert">{downloadError}</p>}
+                      {deleteError && <p className="ios-gallery-selection-error" role="alert">{deleteError}</p>}
+                    </SelectionPanel>
                   )}
-                  {downloadError && <p className="ios-gallery-selection-error" role="alert">{downloadError}</p>}
-                  {deleteError && <p className="ios-gallery-selection-error" role="alert">{deleteError}</p>}
-                </SelectionPanel>
-              )}
-            </AnimatePresence>
+                </AnimatePresence>
+              </div>
+            )}
           </div>
         )}
         {loading && <SlowServerNotice key={`${groupId}:${collectionId}:${readAttempt}`} />}

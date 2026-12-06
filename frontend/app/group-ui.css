@@ -39,6 +39,23 @@
   border-bottom: 1px solid rgb(24 32 28 / 9%);
 }
 
+.ios-gallery-heading.is-all-photos .ios-gallery-eyebrow {
+  margin-bottom: 10px;
+}
+
+.ios-all-photos-toolbar {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 12px;
+}
+
+.ios-all-photos-toolbar > * {
+  margin: 0;
+}
+
 .ios-gallery-title-row {
   display: flex;
   align-items: center;
@@ -458,6 +475,11 @@
   .ios-gallery-selection-controls { margin-top: 4px; margin-bottom: 10px; }
   .ios-gallery-selection-menu { width: min(184px, calc(100vw - 28px)); }
 }
+
+.ios-all-photos-toolbar .ios-gallery-selection-controls {
+  margin: 0;
+}
+
 
 @media (max-width: 560px) {
   .ios-gallery-selection-bar {
