@@ -1,6 +1,6 @@
 "use client";
 
-import GroupSkeleton from "./GroupSkeleton";
+import GroupSkeleton, { GroupCollectionSkeleton } from "./GroupSkeleton";
 
 import { initialReadError, initialReadSignal } from "../../../lib/initialRead";
 import {
@@ -18,9 +18,8 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import SelectionPanel from "../../../components/SelectionPanel";
 import FaceGroupGuide from "../../../components/FaceGroupGuide";
-import GroupHeader from "../../../components/GroupHeader";
 import GroupPickerDrawer from "../../../components/GroupPickerDrawer";
-import { LoadingLabel, Spinner } from "../../../components/Loading";
+import { LoadingLabel, Skeleton, Spinner } from "../../../components/Loading";
 import SlowServerNotice from "../../../components/SlowServerNotice";
 import { getFaceBlobClipPath } from "../../../lib/faceBlob";
 import { supabase } from "../../../lib/supabase";
@@ -140,8 +139,11 @@ const emptyOverview: Overview = {
 };
 
 export default function GroupGalleryPage() {
-  const params = useParams<{ id: string }>();
-  const groupId = params.id;
+  const { id: groupId } = useParams<{ id: string }>();
+  return <GroupGallery key={groupId} groupId={groupId} />;
+}
+
+function GroupGallery({ groupId }: { groupId: string }) {
   const router = useRouter();
   const shouldReduceMotion = useReducedMotion();
   const [group, setGroup] = useState<Group | null>(null);
@@ -169,6 +171,7 @@ export default function GroupGalleryPage() {
   const [savingGroupName, setSavingGroupName] = useState(false);
   const [groupNameError, setGroupNameError] = useState("");
   const [deleteError, setDeleteError] = useState("");
+  const [membersLoading, setMembersLoading] = useState(false);
   const [members, setMembers] = useState<GroupMember[]>([]);
   const [groupPanelOpen, setGroupPanelOpen] = useState(false);
   const [groupPickerOpen, setGroupPickerOpen] = useState(false);
@@ -465,11 +468,14 @@ export default function GroupGalleryPage() {
   );
 
   const loadOverview = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal?: AbortSignal, accessToken?: string) => {
       if (!supabase) throw new Error("Supabase is not configured.");
-      const { data, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError) throw sessionError;
-      const token = data.session?.access_token;
+      let token = accessToken;
+      if (!token) {
+        const { data, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
+        token = data.session?.access_token;
+      }
       if (!token) {
         router.replace("/");
         return;
@@ -480,7 +486,7 @@ export default function GroupGalleryPage() {
       });
       if (!response.ok) throw new Error((await response.text()) || "Could not load face groups.");
       const result = (await response.json()) as Overview;
-      if (signal?.aborted) return;
+      signal?.throwIfAborted();
       setOverview(result);
       setOverviewGroupId(groupId);
       setUploads((current) =>
@@ -546,21 +552,28 @@ export default function GroupGalleryPage() {
         const groups = (await response.json()) as Group[];
         const currentGroup = groups.find((item) => item.id === groupId);
         if (!currentGroup) throw new Error("This group could not be found.");
+        signal.throwIfAborted();
         setUserId(session.user.id);
+        setExpiryClock(Date.now());
         setGroup(currentGroup);
-        const membersResponse = await fetch(
-          `${api}/api/groups/${encodeURIComponent(groupId)}/members`,
-          {
-            headers: { Authorization: `Bearer ${token}` },
-            signal,
-          },
-        );
-        if (membersResponse.ok) {
-          setMembers((await membersResponse.json()) as GroupMember[]);
-        } else if (!controller.signal.aborted) {
-          setMembershipError("Could not load group members.");
-        }
-        await loadOverview(signal);
+        setMembersLoading(true);
+        void fetch(`${api}/api/groups/${encodeURIComponent(groupId)}/members`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal,
+        })
+          .then(async (response) => {
+            if (!response.ok) throw new Error("Could not load group members.");
+            const result = (await response.json()) as GroupMember[];
+            signal.throwIfAborted();
+            setMembers(result);
+          })
+          .catch(() => {
+            if (!controller.signal.aborted) setMembershipError("Could not load group members.");
+          })
+          .finally(() => {
+            if (!controller.signal.aborted) setMembersLoading(false);
+          });
+        await loadOverview(signal, token);
       } catch (loadError) {
         if (!controller.signal.aborted) {
           setError(initialReadError(loadError, "Could not load this group."));
@@ -571,6 +584,10 @@ export default function GroupGalleryPage() {
     }
     setLoading(true);
     setError("");
+    setGroup(null);
+    setMembers([]);
+    setMembershipError("");
+    setMembersLoading(false);
     void load();
     return () => controller.abort();
   }, [groupId, loadOverview, router, readAttempt]);
@@ -878,11 +895,6 @@ export default function GroupGalleryPage() {
     input.value = "";
   }
 
-  async function signOut() {
-    await supabase?.auth.signOut();
-    router.replace("/");
-  }
-
   async function deleteGroup() {
     if (!group) return;
     groupDeleteBusyRef.current = true;
@@ -1166,7 +1178,6 @@ export default function GroupGalleryPage() {
 
   return (
     <main className="groups-shell ios-group-page">
-      <GroupHeader href={`/groups?current=${encodeURIComponent(groupId)}`} onSignOut={signOut} />
       <motion.section
         className="gallery-content"
         aria-labelledby="gallery-title"
@@ -1192,7 +1203,7 @@ export default function GroupGalleryPage() {
           )}
         </div>
         {loading && <SlowServerNotice key={`${groupId}:${readAttempt}`} />}
-        {loading ? (
+        {loading && !group ? (
           <GroupSkeleton />
         ) : expired ? (
           <div className="gallery-empty" role="status">
@@ -1222,8 +1233,10 @@ export default function GroupGalleryPage() {
               <div className="gallery-heading-copy">
                 <h1 id="gallery-title">{group.name}</h1>
                 <p className="subtext">
-                  {totalPhotos} {totalPhotos === 1 ? "photo" : "photos"} in collections
-                  {processingCount > 0 && (
+                  {loading ? <Skeleton className="h-4 w-36 rounded-md" /> : (
+                    <>{totalPhotos} {totalPhotos === 1 ? "photo" : "photos"} in collections</>
+                  )}
+                  {!loading && processingCount > 0 && (
                     <span className="processing-note"> · {processingCount} processing</span>
                   )}
                 </p>
@@ -1257,7 +1270,7 @@ export default function GroupGalleryPage() {
                 onDragEnter={(event) => { event.preventDefault(); if (!uploading && !deleting) setIsDraggingFiles(true); }}
                 onDragOver={(event) => event.preventDefault()}
                 onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsDraggingFiles(false); }}
-                onDrop={(event) => { event.preventDefault(); setIsDraggingFiles(false); if (!uploading && !deleting) void handleFilesSelected(event.dataTransfer.files); }}
+                onDrop={(event) => { event.preventDefault(); setIsDraggingFiles(false); if (!uploading && !deleting && uploadQueueLoaded) void handleFilesSelected(event.dataTransfer.files); }}
               >
                 <div className="photo-dropzone-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none">
@@ -1435,8 +1448,9 @@ export default function GroupGalleryPage() {
 
                         <div className="group-drawer-member-heading">
                           <h3>Members</h3>
-                          <span aria-label={`${members.length} members`}>{members.length}</span>
+                          {!membersLoading && !membershipError && <span aria-label={`${members.length} members`}>{members.length}</span>}
                         </div>
+                        {membersLoading && <p role="status"><LoadingLabel>Loading members…</LoadingLabel></p>}
                         <ul className="member-list" aria-label="Group members">
                           {members.map((member) => (
                             <li key={member.user_id}>
@@ -1735,6 +1749,11 @@ export default function GroupGalleryPage() {
                 document.body,
               )}
 
+            {loading ? (
+              <div role="status" aria-label="Loading collections" aria-busy="true">
+                <GroupCollectionSkeleton />
+              </div>
+            ) : <>
             {overview.photo_count > 0 && (
               <motion.div
                 className="collection-grid ios-collection-grid all-photos-option"
@@ -2148,6 +2167,7 @@ export default function GroupGalleryPage() {
                 </button>
               </div>
             )}
+            </>}
           </>
         ) : null}
       </motion.section>

@@ -4,11 +4,10 @@ import PhotoSkeleton from "./PhotoSkeleton";
 
 import { initialReadError, initialReadSignal } from "../../../../../lib/initialRead";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import Link from "next/link";
+import { CollectionBackLink, collectionTitle } from "./CollectionNavigation";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import SelectionPanel from "../../../../../components/SelectionPanel";
-import GroupHeader from "../../../../../components/GroupHeader";
 import GroupPickerDrawer from "../../../../../components/GroupPickerDrawer";
 import { LoadingLabel, Skeleton } from "../../../../../components/Loading";
 import SlowServerNotice from "../../../../../components/SlowServerNotice";
@@ -53,10 +52,14 @@ const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 
 export default function CollectionGalleryPage() {
   const { id: groupId, collectionId } = useParams<{ id: string; collectionId: string }>();
+  return <CollectionGallery key={JSON.stringify([groupId, collectionId])} groupId={groupId} collectionId={collectionId} />;
+}
+
+function CollectionGallery({ groupId, collectionId }: { groupId: string; collectionId: string }) {
   const router = useRouter();
   const shouldReduceMotion = useReducedMotion();
+  const title = collectionTitle(collectionId);
   const [photos, setPhotos] = useState<Photo[]>([]);
-  const [title, setTitle] = useState("");
   const [facePreview, setFacePreview] = useState("");
   const [faceBounds, setFaceBounds] = useState<number[]>([]);
   const [faceDimensions, setFaceDimensions] = useState<[number, number]>([0, 0]);
@@ -113,29 +116,25 @@ export default function CollectionGalleryPage() {
       const groups = (await groupsResponse.json()) as GroupAccess[];
       const currentGroup = groups.find((group) => group.id === groupId);
       if (!currentGroup) throw new Error("This group could not be found.");
-      setIsOwner(currentGroup.is_owner);
       const results = (await response.json()) as Photo[];
+      signal.throwIfAborted();
+      setIsOwner(currentGroup.is_owner);
       setPhotos(results);
       if (!["all", "no-faces", "unprocessed", "unsure"].includes(collectionId)) {
-        const faceResponse = await fetch(
+        void fetch(
           `${api}/api/groups/${encodeURIComponent(groupId)}/face-groups`,
           { headers: { Authorization: `Bearer ${token}` }, signal },
-        );
-        if (faceResponse.ok) {
-          const faceGroups = (await faceResponse.json()) as { face_groups: FaceGroup[] };
+        ).then(async (response) => {
+          if (!response.ok) return;
+          const faceGroups = (await response.json()) as { face_groups: FaceGroup[] };
+          signal.throwIfAborted();
           const selectedFace = faceGroups.face_groups.find((face) => face.id === collectionId);
           setFacePreview(selectedFace?.preview_url ?? "");
           setFaceBounds(selectedFace?.bbox ?? []);
-        }
-      } else {
-        setFacePreview("");
-        setFaceBounds([]);
+        }).catch(() => {
+          // The preview is optional once photos and group access have loaded.
+        });
       }
-      if (collectionId === "all") setTitle("All photos");
-      else if (collectionId === "no-faces") setTitle("No faces");
-      else if (collectionId === "unprocessed") setTitle("Unprocessed");
-      else if (collectionId === "unsure") setTitle("Unsure");
-      else setTitle("Photos with this face");
     },
     [collectionId, groupId, router],
   );
@@ -144,6 +143,9 @@ export default function CollectionGalleryPage() {
     const controller = new AbortController();
     setLoading(true);
     setError("");
+    setFacePreview("");
+    setFaceBounds([]);
+    setFaceDimensions([0, 0]);
     void load(initialReadSignal(controller.signal))
       .catch((loadError: unknown) => {
         if (!controller.signal.aborted)
@@ -364,41 +366,14 @@ export default function CollectionGalleryPage() {
     }
   }
 
-  async function signOut() {
-    await supabase?.auth.signOut();
-    router.replace("/");
-  }
-
   return (
     <main className="ios-gallery-page min-h-screen bg-[var(--color-canvas)] text-[var(--color-ink)]">
-      <GroupHeader href={`/groups?current=${encodeURIComponent(groupId)}`} onSignOut={signOut} />
       <section
         className="ios-gallery-content mx-auto w-full max-w-[1240px] px-5 pb-20 pt-4 sm:px-8 sm:pt-10 lg:px-12"
         aria-labelledby="gallery-title"
       >
         <div className="collection-navigation">
-          <Link
-            className="ios-back-link inline-flex min-h-11 items-center gap-2 rounded-full pr-3 text-[14px] font-semibold text-[var(--color-muted)] transition-colors hover:text-[var(--color-primary-pressed)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
-            href={`/groups/${encodeURIComponent(groupId)}`}
-          >
-            <span
-              className="grid size-8 place-items-center rounded-full bg-[var(--color-surface)] text-[var(--color-muted)] shadow-sm"
-              aria-hidden="true"
-            >
-              <svg
-                className="size-[17px]"
-                viewBox="0 0 20 20"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M16 10H4m6 6-6-6 6-6" />
-              </svg>
-            </span>
-            Back to group
-          </Link>
+          <CollectionBackLink groupId={groupId} />
           <GroupPickerDrawer currentGroupID={groupId} />
         </div>
         <motion.div
@@ -408,28 +383,15 @@ export default function CollectionGalleryPage() {
           transition={{ duration: shouldReduceMotion ? 0 : 0.4, ease: [0.22, 1, 0.36, 1] }}
         >
           <div className="ios-gallery-heading-main">
-            {loading ? (
-              <Skeleton
-                className="mb-2 h-3 w-28 rounded-full"
-                aria-hidden="true"
-              />
-            ) : (
-              <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.14em] text-[var(--color-muted)]">
-                Photo collection
-              </p>
-            )}
+            <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.14em] text-[var(--color-muted)]">
+              Photo collection
+            </p>
             <div className="ios-gallery-title-row">
               <h1
                 id="gallery-title"
                 className="min-w-0 flex-1 break-words text-[clamp(2.15rem,6.4vw,3.7rem)] font-bold leading-[1.04] tracking-[-0.065em]"
               >
-                {loading ? (
-                  <Skeleton className="block h-[2.35rem] w-[min(68vw,22rem)] rounded-xl sm:h-[3.7rem]" />
-                ) : error ? (
-                  "Collection unavailable"
-                ) : (
-                  title
-                )}
+                {error ? "Collection unavailable" : title}
               </h1>
               {facePreview && (
                 <span className="ios-gallery-face-blob" role="img" aria-label="Selected face">
@@ -442,6 +404,7 @@ export default function CollectionGalleryPage() {
                 </span>
               )}
             </div>
+            {loading && <Skeleton className="mt-3 h-4 w-20 rounded-md" />}
             {!loading && !error && (
               <p className="mt-3 text-[15px] font-medium text-[var(--color-muted)]">
                 {photos.length} {photos.length === 1 ? "photo" : "photos"}
