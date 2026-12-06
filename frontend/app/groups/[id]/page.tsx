@@ -19,6 +19,7 @@ import FaceGroupGuide from "../../../components/FaceGroupGuide";
 import GroupHeader from "../../../components/GroupHeader";
 import GroupPickerDrawer from "../../../components/GroupPickerDrawer";
 import { LoadingLabel, Skeleton, Spinner } from "../../../components/Loading";
+import SlowServerNotice from "../../../components/SlowServerNotice";
 import { getFaceBlobClipPath } from "../../../lib/faceBlob";
 import { supabase } from "../../../lib/supabase";
 import { uploadPhoto } from "../../../lib/uploadPhoto";
@@ -1188,6 +1189,7 @@ export default function GroupGalleryPage() {
             </button>
           )}
         </div>
+        {loading && <SlowServerNotice key={`${groupId}:${readAttempt}`} />}
         {loading ? (
           <div
             className="group-page-loading"

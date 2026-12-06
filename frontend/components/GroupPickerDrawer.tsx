@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { LoadingLabel, Skeleton } from "./Loading";
+import SlowServerNotice from "./SlowServerNotice";
 import { supabase } from "../lib/supabase";
 
 type Group = { id: string; name: string; created_at: string; is_owner: boolean; expires_at: string | null };
@@ -531,6 +532,7 @@ export default function GroupPickerDrawer({
             </svg>
           </button>
         </div>
+        {open && loading && <SlowServerNotice key={readAttempt} />}
         {loading ? (
           <div
             className="group-picker-loading"

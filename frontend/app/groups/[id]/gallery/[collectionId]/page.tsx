@@ -9,6 +9,7 @@ import SelectionPanel from "../../../../../components/SelectionPanel";
 import GroupHeader from "../../../../../components/GroupHeader";
 import GroupPickerDrawer from "../../../../../components/GroupPickerDrawer";
 import { LoadingLabel, Skeleton } from "../../../../../components/Loading";
+import SlowServerNotice from "../../../../../components/SlowServerNotice";
 import { supabase } from "../../../../../lib/supabase";
 
 type Photo = {
@@ -519,6 +520,7 @@ export default function CollectionGalleryPage() {
             </AnimatePresence>
           </div>
         )}
+        {loading && <SlowServerNotice key={`${groupId}:${collectionId}:${readAttempt}`} />}
         {loading ? (
           <div
             className="ios-photo-loading grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4"
