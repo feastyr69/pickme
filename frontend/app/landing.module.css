@@ -111,6 +111,10 @@
     font-size: clamp(2rem, calc(0.625rem + 7vw), 3.25rem);
   }
 
+  .hero:has(> :global(#landing-title)) .google {
+    width: min(100%, 196px);
+  }
+
   .portrait {
     flex: 1 0 96px;
     align-self: center;
@@ -127,11 +131,6 @@
 
   .hero:has(> :global(#landing-title)) .description {
     font-size: clamp(0.875rem, calc(4vw - 1.6px), 1rem);
-  }
-
-  .hero:has(> :global(#landing-title)) .google {
-    width: min(100%, clamp(224px, calc(48vw + 36.8px), 248px));
-    min-height: clamp(44px, calc(8vw + 12.8px), 48px);
   }
 }
 
