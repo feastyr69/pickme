@@ -111,7 +111,7 @@
     font-size: clamp(2rem, calc(0.625rem + 7vw), 3.25rem);
   }
 
-  .hero:has(:global(#landing-title)) .google {
+  .hero:has(:global(#landing-title), :global(#welcome-heading)) .google {
     gap: 8px;
     width: max-content;
     max-width: 100%;
@@ -129,11 +129,11 @@
 }
 
 @media (min-width: 391px) and (max-width: 599px) and (min-height: 700px) {
-  .hero:has(:global(#landing-title)) h1 {
+  .hero:has(:global(#landing-title), :global(#welcome-heading)) h1 {
     font-size: clamp(2.33rem, calc(21.4vw - 46.2px), 3.25rem);
   }
 
-  .hero:has(:global(#landing-title)) .description {
+  .hero:has(:global(#landing-title), :global(#welcome-heading)) .description {
     font-size: clamp(0.875rem, calc(4vw - 1.6px), 1rem);
   }
 }
@@ -252,10 +252,10 @@ a.google {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
   height: 44px;
   width: fit-content;
-  padding-inline: 14px;
+  padding-inline: 18px;
+  border-radius: 999px;
   text-decoration: none;
 }
 
@@ -272,7 +272,6 @@ a.google {
   backdrop-filter: blur(12px);
 }
 
-.onboardingBack span { font-size: 1.35em; line-height: 1; }
 .onboardingPrimary:focus-visible, .onboardingBack:focus-visible {
   outline: 3px solid #466b55;
   outline-offset: 3px;
@@ -313,8 +312,36 @@ a.google {
 .page[data-welcome] .portrait { animation: none; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .onboardingPrimary, .onboardingBack { transition: transform 160ms ease-out; }
-  .onboardingPrimary:active, .onboardingBack:active { transform: scale(.97); }
+  .hero > a.onboardingPrimary {
+    animation: onboardingButtonEnter 420ms cubic-bezier(.22, 1, .36, 1) 350ms backwards;
+  }
+
+  .welcomeActions > .google {
+    animation: onboardingButtonEnter 360ms cubic-bezier(.22, 1, .36, 1) backwards;
+  }
+
+  .onboardingPrimary, .onboardingBack, .welcomeActions > .google {
+    transition: transform 240ms cubic-bezier(.22, 1, .36, 1);
+  }
+
+  .onboardingPrimary:active, .onboardingBack:active, .welcomeActions > .google:active:enabled {
+    transform: scale(.97);
+    transition-duration: 90ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero > a.onboardingPrimary, .welcomeActions > .google {
+    animation: onboardingButtonFade 120ms ease-out backwards;
+  }
+}
+
+@keyframes onboardingButtonEnter {
+  from { opacity: 0; translate: 0 7px; }
+}
+
+@keyframes onboardingButtonFade {
+  from { opacity: 0; }
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -329,22 +356,47 @@ a.google {
 
 .emphasis span { display: none; }
 
+.copyStage { position: relative; }
+.copyExit { position: absolute; inset: 0; pointer-events: none; }
+
 @media (prefers-reduced-motion: no-preference) {
-  .emphasis {
-    animation: revealWeight 90ms 290ms both;
+  .readingSweep[data-ready] .readingWord {
+    animation: readingTint 350ms var(--reading-delay);
   }
 
-  .emphasis span {
+  .readingSweep .emphasis { color: transparent; }
+
+  .readingSweep .emphasis span {
     display: block;
     position: absolute;
     inset: 0;
     color: var(--color-muted);
     font-weight: 400;
-    animation: hideRegular 90ms 290ms both;
   }
 
-  .page[data-welcome] .emphasis,
-  .page[data-welcome] .emphasis span { animation-delay: 200ms; }
+  .readingSweep[data-ready] .emphasis {
+    animation: revealWeight 250ms var(--reading-delay) both;
+  }
+
+  .readingSweep[data-ready] .emphasis span {
+    animation: hideRegular 250ms var(--reading-delay) both;
+  }
+
+  .page[data-onboarding-exit] > .hero,
+  .page[data-onboarding-exit] > .portrait {
+    animation: onboardingExit 400ms cubic-bezier(.22, 1, .36, 1) both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page[data-onboarding-exit] > .hero,
+  .page[data-onboarding-exit] > .portrait {
+    animation: onboardingFade 120ms ease both;
+  }
+}
+
+@keyframes readingTint {
+  50% { color: var(--color-ink); }
 }
 
 @keyframes revealWeight {
@@ -355,4 +407,19 @@ a.google {
 @keyframes hideRegular {
   from { opacity: 1; }
   to { opacity: 0; }
+}
+
+@keyframes onboardingExit {
+  to { opacity: 0; transform: translateY(-10px); }
+}
+
+@keyframes onboardingFade {
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero > a.onboardingPrimary:global(.rainbow-button) {
+    animation: onboardingButtonEnter 420ms cubic-bezier(.22, 1, .36, 1) 350ms backwards,
+      var(--rainbow-motion);
+  }
 }

@@ -39,7 +39,7 @@ export default function LandingShell({
         <a className="brand" href={brandHref} aria-label="pickME">pick<span>ME</span></a>
         {children}
       </section>
-      <div className={styles.portrait} data-portrait={portrait} key={artwork?.image ?? portrait}>
+      <div className={styles.portrait} data-portrait={portrait} key={renderArtwork ? portrait : artwork?.image ?? portrait}>
         {renderArtwork ? renderArtwork(image) : image}
       </div>
     </main>

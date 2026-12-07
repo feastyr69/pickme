@@ -1,5 +1,7 @@
-import AnimatedEmphasis from "../components/AnimatedEmphasis";
-import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { RainbowButton } from "@/components/ui/rainbow-button";
+import ReadingSweep from "../components/ReadingSweep";
+import OnboardingLink from "../components/OnboardingLink";
 import LandingShell from "../components/LandingShell";
 import SignedInRedirect from "../components/SignedInRedirect";
 import styles from "./landing.module.css";
@@ -14,19 +16,18 @@ export default async function HomePage({
   return (
     <LandingShell titleId="landing-title">
       <SignedInRedirect />
-      <h1 id="landing-title">One event. Everyone’s photos.</h1>
+      <h1 id="landing-title">Photo sharing app on Steroids</h1>
       <p className={styles.description}>
-        Bring everyone’s event photos into <AnimatedEmphasis>one shared album</AnimatedEmphasis>.
-        Invite your group to add their shots,
-        <AnimatedEmphasis>find photos by face</AnimatedEmphasis>, and download the originals at{" "}
-        <AnimatedEmphasis>full resolution</AnimatedEmphasis>.
+        <ReadingSweep text="Bring everyone’s event photos into *one shared album*. Invite friends to add their shots, *find photos by face*, and download the *full-resolution originals*." />
       </p>
-      <Link
-        className={`primary-button ${styles.onboardingPrimary}`}
-        href={{ pathname: "/welcome", query: typeof next === "string" ? { next } : {} }}
-      >
-        Begin <span aria-hidden="true">→</span>
-      </Link>
+      <RainbowButton asChild>
+        <OnboardingLink
+          className={styles.onboardingPrimary}
+          href={typeof next === "string" ? `/welcome?${new URLSearchParams({ next })}` : "/welcome"}
+        >
+          Begin <ArrowRight className="rainbow-button-arrow" size={16} aria-hidden="true" />
+        </OnboardingLink>
+      </RainbowButton>
     </LandingShell>
   );
 }

@@ -367,3 +367,63 @@ html {
 body {
   font-family: var(--font-body);
 }
+
+:root {
+  --color-1: 0 100% 63%;
+  --color-2: 270 100% 63%;
+  --color-3: 210 100% 63%;
+  --color-4: 195 100% 63%;
+  --color-5: 90 100% 63%;
+}
+
+@theme inline {
+  --color-color-1: hsl(var(--color-1));
+  --color-color-2: hsl(var(--color-2));
+  --color-color-3: hsl(var(--color-3));
+  --color-color-4: hsl(var(--color-4));
+  --color-color-5: hsl(var(--color-5));
+  --animate-rainbow: rainbow var(--speed, 2s) infinite linear;
+}
+
+@keyframes rainbow {
+  from { background-position: 0% 50%; }
+  to { background-position: 200% 50%; }
+}
+
+.rainbow-button {
+  --rainbow-motion: rainbow var(--speed, 2s) infinite linear;
+  --rainbow-surface: #000;
+  --rainbow-stripe: linear-gradient(90deg, hsl(var(--color-1)), hsl(var(--color-5)), hsl(var(--color-3)), hsl(var(--color-4)), hsl(var(--color-2)), hsl(var(--color-1)));
+  position: relative;
+  border: 1.5px solid transparent;
+  background-image: linear-gradient(var(--rainbow-surface), var(--rainbow-surface)), var(--rainbow-stripe);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  background-size: 200% 100%;
+  color: white;
+}
+
+.rainbow-button::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: auto 20% -4px;
+  height: 20%;
+  border-radius: inherit;
+  background: var(--rainbow-stripe) 0 50% / 200% 100%;
+  filter: blur(8px);
+  opacity: .45;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rainbow-button, .rainbow-button::before {
+    animation: var(--rainbow-motion);
+  }
+
+  .rainbow-button-arrow { animation: rainbowArrow 1.8s ease-in-out infinite; }
+  @keyframes rainbowArrow {
+    0%, 100% { transform: translateX(0); }
+    50% { transform: translateX(3px); }
+  }
+}

@@ -1,9 +1,9 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
-import AnimatedEmphasis from "../../components/AnimatedEmphasis";
-import Link from "next/link";
-import { useRef, useState } from "react";
+import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "framer-motion";
+import ReadingSweep from "../../components/ReadingSweep";
+import OnboardingLink from "../../components/OnboardingLink";
+import { useRef, useState, type ReactNode } from "react";
 import GoogleSignIn from "../../components/GoogleSignIn";
 import LandingShell from "../../components/LandingShell";
 import SignedInRedirect from "../../components/SignedInRedirect";
@@ -12,41 +12,59 @@ import styles from "../landing.module.css";
 const screens = [
   {
     title: "What is pickME?",
-    copy: (
-      <>
-        <AnimatedEmphasis>One shared album</AnimatedEmphasis> for everyone’s event photos. See the
-        moments you missed and bring home the ones you loved.
-      </>
-    ),
+    copy: "*One shared album* for everyone’s event photos. See the moments you missed and bring home the ones you loved.",
     image: "/pickmehello.png",
     width: 1277,
     height: 1232,
   },
   {
     title: "Bring everyone’s photos together.",
-    copy: (
-      <>
-        Create a group, <AnimatedEmphasis>share the invite link</AnimatedEmphasis>, and let everyone
-        add their shots to the same album.
-      </>
-    ),
+    copy: "Create a group, *share the invite link*, and let everyone add their shots to the same album.",
     image: "/pickmedone.png",
     width: 1314,
     height: 1197,
   },
   {
     title: "Find the photos you came for.",
-    copy: (
-      <>
-        Browse photos <AnimatedEmphasis>grouped by face</AnimatedEmphasis>, then download your
-        favorites as <AnimatedEmphasis>full-resolution originals</AnimatedEmphasis>.
-      </>
-    ),
+    copy: "Browse photos *grouped by face*, then download your favorites as *full-resolution originals*.",
     image: "/pickme.png",
     width: 1095,
     height: 1365,
   },
 ];
+
+function ScreenMotion({
+  artwork,
+  direction,
+  reduced,
+  children,
+}: {
+  artwork?: boolean;
+  direction: number;
+  reduced: boolean;
+  children: ReactNode;
+}) {
+  const present = useIsPresent();
+  const distance = reduced ? 0 : artwork ? 24 : 16;
+  return (
+    <motion.div
+      className={artwork ? styles.artworkMotion : !present ? styles.copyExit : undefined}
+      aria-hidden={!present || undefined}
+      custom={direction}
+      variants={{
+        enter: (step: number) => ({ opacity: 0, x: step * distance }),
+        show: { opacity: 1, x: 0 },
+        exit: (step: number) => ({ opacity: 0, x: -step * distance }),
+      }}
+      initial="enter"
+      animate="show"
+      exit="exit"
+      transition={{ duration: reduced ? 0.12 : 0.4, ease: [0.22, 1, 0.36, 1] }}
+    >
+      {children}
+    </motion.div>
+  );
+}
 
 export default function WelcomePresentation({ next }: { next?: string }) {
   const [{ index, direction }, setScreen] = useState({ index: 0, direction: 1 });
@@ -66,12 +84,13 @@ export default function WelcomePresentation({ next }: { next?: string }) {
 
   return (
     <LandingShell
-      titleId="landing-title"
+      titleId="welcome-heading"
       artwork={screen}
       navigation={
-        <Link
+        <OnboardingLink
           ref={backLink}
           href={home}
+          animateExit={index === 0}
           className={styles.onboardingBack}
           onClick={(event) => {
             if (index === 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
@@ -80,21 +99,15 @@ export default function WelcomePresentation({ next }: { next?: string }) {
             move(-1);
           }}
         >
-          <span aria-hidden="true">‹</span> Back
-        </Link>
+          Back
+        </OnboardingLink>
       }
       renderArtwork={(image) => (
-        <motion.div
-          className={styles.artworkMotion}
-          initial={{ opacity: 0, x: reduced ? 0 : direction * 24 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{
-            x: { type: "spring", stiffness: 240, damping: 23 },
-            opacity: { duration: reduced ? 0.12 : 0.2 },
-          }}
-        >
-          {image}
-        </motion.div>
+        <AnimatePresence custom={direction}>
+          <ScreenMotion key={screen.image} artwork direction={direction} reduced={!!reduced}>
+            {image}
+          </ScreenMotion>
+        </AnimatePresence>
       )}
       brandHref={home}
       interaction={{
@@ -126,29 +139,15 @@ export default function WelcomePresentation({ next }: { next?: string }) {
       }}
     >
       <SignedInRedirect />
-      <div key={screen.title}>
-        <motion.h1
-          id="landing-title"
-          initial={{ opacity: 0, x: reduced ? 0 : direction * 16 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{
-            x: { type: "spring", stiffness: 330, damping: 34 },
-            opacity: { duration: reduced ? 0.12 : 0.18 },
-          }}
-        >
-          {screen.title}
-        </motion.h1>
-        <motion.p
-          className={styles.description}
-          initial={{ opacity: 0, x: reduced ? 0 : direction * 9 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{
-            x: { type: "spring", stiffness: 300, damping: 31, delay: 0.08 },
-            opacity: { duration: reduced ? 0.12 : 0.24, delay: reduced ? 0 : 0.08 },
-          }}
-        >
-          {screen.copy}
-        </motion.p>
+      <div className={styles.copyStage}>
+        <AnimatePresence custom={direction}>
+          <ScreenMotion key={screen.title} direction={direction} reduced={!!reduced}>
+            <h1>{screen.title}</h1>
+            <p className={styles.description}>
+              <ReadingSweep text={screen.copy} />
+            </p>
+          </ScreenMotion>
+        </AnimatePresence>
       </div>
       <div className={styles.welcomeActions}>
         {last ? (
@@ -162,11 +161,11 @@ export default function WelcomePresentation({ next }: { next?: string }) {
               move(1);
             }}
           >
-            Continue <span aria-hidden="true">→</span>
+            Continue
           </button>
         )}
       </div>
-      <p className={styles.welcomeProgress} role="status">
+      <p id="welcome-heading" className={styles.welcomeProgress} role="status">
         {screen.title}
       </p>
     </LandingShell>
