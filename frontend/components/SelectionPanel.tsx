@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion, useIsPresent, useReducedMotion } from "framer-motion";
 
 export default function SelectionPanel({
   id,
@@ -16,6 +16,7 @@ export default function SelectionPanel({
   children: ReactNode;
   compact?: boolean;
 }) {
+  const present = useIsPresent();
   const filterId = useId();
   const reducedMotion = useReducedMotion();
   const collapsed = reducedMotion
@@ -23,7 +24,7 @@ export default function SelectionPanel({
     : { opacity: 0, scaleX: 0.2, scaleY: 0.14, y: 40 };
 
   return (
-    <motion.div id={id} className={className} role="group" aria-label={label}>
+    <motion.div id={id} className={className} role="group" aria-label={label} inert={!present}>
       <svg className="selection-panel-filter" aria-hidden="true" focusable="false">
         <defs>
           <filter id={filterId} x="-35%" y="-35%" width="170%" height="185%">

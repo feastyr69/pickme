@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { CollectionBackLink, collectionTitle } from "./CollectionNavigation";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import ActionConfirmation, { type ConfirmationAction } from "../../../../../components/ActionConfirmation";
 import SelectionPanel from "../../../../../components/SelectionPanel";
 import GroupPickerDrawer from "../../../../../components/GroupPickerDrawer";
 import { LoadingLabel, Skeleton } from "../../../../../components/Loading";
@@ -67,6 +68,7 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [downloadError, setDownloadError] = useState("");
+  const [confirmation, setConfirmation] = useState<ConfirmationAction | null>(null);
   const [deleteError, setDeleteError] = useState("");
   const [downloading, setDownloading] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -75,6 +77,7 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
   const [selectedPhotoIDs, setSelectedPhotoIDs] = useState<Set<string>>(() => new Set());
   const selectionControlsRef = useRef<HTMLDivElement>(null);
   const selectionToggleRef = useRef<HTMLButtonElement>(null);
+  const confirmationFallback = useCallback(() => closeButtonRef.current ?? selectionToggleRef.current, []);
   const downloadButtonRef = useRef<HTMLButtonElement>(null);
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -153,7 +156,7 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
     function closeOnOutsideClick(event: MouseEvent) {
       if (
         event.target instanceof Element &&
-        !event.target.closest(".ios-photo-tile") &&
+        !event.target.closest(".ios-photo-tile, .action-confirmation") &&
         !selectionControlsRef.current?.contains(event.target)
       ) {
         stopPhotoSelection();
@@ -227,7 +230,7 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
   }
 
   async function deletePhoto(photo: Photo) {
-    if (!window.confirm("Delete this photo permanently? This cannot be undone.")) return;
+    if (deleting) return;
 
     setDeleting(true);
     setDeleteError("");
@@ -315,11 +318,8 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
     }
   }
 
-  async function deleteSelectedPhotos() {
-    if (selectedPhotos.length === 0) return;
-    const count = selectedPhotos.length;
-    if (!window.confirm(`Delete ${count} selected ${count === 1 ? "photo" : "photos"} permanently? This cannot be undone.`)) return;
-
+  async function deleteSelectedPhotos(targets: Photo[]) {
+    if (deleting || targets.length === 0) return;
     setDeleting(true);
     setDeleteError("");
     const deletedIDs: string[] = [];
@@ -329,7 +329,7 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
       if (sessionError) throw sessionError;
       const token = data.session?.access_token;
       if (!token) throw new Error("Sign in to delete these photos.");
-      for (const photo of selectedPhotos) {
+      for (const photo of targets) {
         try {
           const response = await fetch(`${api}/api/photos/${encodeURIComponent(photo.id)}`, {
             method: "DELETE",
@@ -465,7 +465,16 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
                       <button
                         className="ios-gallery-selection-menu-item is-destructive"
                         type="button"
-                        onClick={() => void deleteSelectedPhotos()}
+                        onClick={() => {
+                          const targets = selectedPhotos;
+                          const count = targets.length;
+                          setConfirmation({
+                            title: `Delete ${count} selected ${count === 1 ? "photo" : "photos"}?`,
+                            description: "Deletion is permanent and cannot be undone.",
+                            label: "Delete selected",
+                            run: () => deleteSelectedPhotos(targets),
+                          });
+                        }}
                         disabled={selectedPhotos.length === 0 || deleting || downloading}
                         aria-busy={deleting}
                       >
@@ -665,7 +674,12 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
                     type="button"
                     disabled={downloading || deleting}
                     aria-busy={deleting}
-                    onClick={() => void deletePhoto(activePhoto)}
+                    onClick={() => setConfirmation({
+                      title: "Delete this photo?",
+                      description: "This photo will be permanently deleted. This cannot be undone.",
+                      label: "Delete photo",
+                      run: () => deletePhoto(activePhoto),
+                    })}
                   >
                     {deleting ? <LoadingLabel>Deleting…</LoadingLabel> : (
                       <>
@@ -696,6 +710,11 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
           </motion.div>
         )}
       </AnimatePresence>
+      <ActionConfirmation
+        action={confirmation}
+        onDismiss={() => setConfirmation(null)}
+        fallbackFocus={confirmationFallback}
+      />
     </main>
   );
 }

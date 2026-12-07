@@ -16,6 +16,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import ActionConfirmation, { type ConfirmationAction } from "../../../components/ActionConfirmation";
 import SelectionPanel from "../../../components/SelectionPanel";
 import FaceGroupGuide from "../../../components/FaceGroupGuide";
 import LinkPendingStatus from "../../../components/LinkPendingStatus";
@@ -157,6 +158,7 @@ function GroupGallery({ groupId }: { groupId: string }) {
   const [faceClusterAction, setFaceClusterAction] = useState<FaceClusterAction | null>(null);
   const [faceClusterActionBusy, setFaceClusterActionBusy] = useState(false);
   const [faceClusterActionError, setFaceClusterActionError] = useState("");
+  const [confirmation, setConfirmation] = useState<ConfirmationAction | null>(null);
   const [groupDeleteConfirmOpen, setGroupDeleteConfirmOpen] = useState(false);
   const [readAttempt, setReadAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -211,6 +213,7 @@ function GroupGallery({ groupId }: { groupId: string }) {
   const groupDeleteDialogRef = useRef<HTMLElement>(null);
   const groupDeleteCancelRef = useRef<HTMLButtonElement>(null);
   const groupPanelCloseRef = useRef<HTMLButtonElement>(null);
+  const confirmationFallback = useCallback(() => groupPanelCloseRef.current, []);
   const groupPanelTriggerRef = useRef<HTMLButtonElement>(null);
   const uploadJobs = useRef<UploadItem[]>([]);
   const activeUploadJobs = useRef(0);
@@ -426,7 +429,7 @@ function GroupGallery({ groupId }: { groupId: string }) {
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        if (document.getElementById("group-delete-confirmation")) return;
+        if (document.querySelector("#group-delete-confirmation, .action-confirmation[open]")) return;
         event.preventDefault();
         if (memberMenuRef.current) {
           memberMenuRef.current.querySelector("button")?.focus({ preventScroll: true });
@@ -438,7 +441,7 @@ function GroupGallery({ groupId }: { groupId: string }) {
         return;
       }
       if (event.key !== "Tab") return;
-      if (document.getElementById("group-delete-confirmation")) return;
+      if (document.querySelector("#group-delete-confirmation, .action-confirmation[open]")) return;
 
       const panel = groupPanelRef.current;
       if (!panel) return;
@@ -1047,7 +1050,6 @@ function GroupGallery({ groupId }: { groupId: string }) {
 
   async function leaveGroup() {
     if (!group || group.is_owner || leaving || uploading) return;
-    if (!window.confirm(`Leave “${group.name}”? You’ll lose access to the group. Photos you uploaded will stay in the group.`)) return;
     setLeaving(true);
     setLeaveError("");
     try {
@@ -1070,7 +1072,6 @@ function GroupGallery({ groupId }: { groupId: string }) {
   }
 
   async function removeMember(member: GroupMember) {
-    if (!window.confirm(`Remove ${member.display_name || "this member"} from the group?`)) return;
     setMemberBusy(member.user_id);
     setMembershipError("");
     try {
@@ -1499,26 +1500,33 @@ function GroupGallery({ groupId }: { groupId: string }) {
                                       <path d="M4 6h16M4 12h16M4 18h16" />
                                     </svg>
                                   </button>
-                                  {memberMenuID === member.user_id && (
-                                    <SelectionPanel
-                                      id={`member-actions-${member.user_id}`}
-                                      className={`face-selection-menu member-actions-panel${memberMenuBelow ? " opens-below" : ""}`}
-                                      label={`Actions for ${member.display_name || "group member"}`}
-                                      compact
-                                    >
-                                      <button
-                                        className="face-selection-menu-item is-destructive"
-                                        type="button"
-                                        onClick={() => {
-                                          memberMenuRef.current?.querySelector("button")?.focus();
-                                          setMemberMenuID("");
-                                          void removeMember(member);
-                                        }}
+                                  <AnimatePresence>
+                                    {memberMenuID === member.user_id && (
+                                      <SelectionPanel
+                                        id={`member-actions-${member.user_id}`}
+                                        className={`face-selection-menu member-actions-panel${memberMenuBelow ? " opens-below" : ""}`}
+                                        label={`Actions for ${member.display_name || "group member"}`}
+                                        compact
                                       >
-                                        Kick
-                                      </button>
-                                    </SelectionPanel>
-                                  )}
+                                        <button
+                                          className="face-selection-menu-item is-destructive"
+                                          type="button"
+                                          onClick={() => {
+                                            memberMenuRef.current?.querySelector("button")?.focus();
+                                            setMemberMenuID("");
+                                            setConfirmation({
+                                              title: `Remove ${member.display_name || "this member"}?`,
+                                              description: "This member will lose access to the group.",
+                                              label: "Remove member",
+                                              run: () => removeMember(member),
+                                            });
+                                          }}
+                                        >
+                                          Kick
+                                        </button>
+                                      </SelectionPanel>
+                                    )}
+                                  </AnimatePresence>
                                 </div>
                               )}
                             </li>
@@ -1574,7 +1582,12 @@ function GroupGallery({ groupId }: { groupId: string }) {
                                 title="Leave group"
                                 disabled={leaving || uploading}
                                 aria-busy={leaving}
-                                onClick={() => void leaveGroup()}
+                                onClick={() => setConfirmation({
+                                  title: `Leave “${group.name}”?`,
+                                  description: "You’ll lose access to the group. Photos you uploaded will stay in the group.",
+                                  label: "Leave group",
+                                  run: leaveGroup,
+                                })}
                               >
                                 {leaving ? <Spinner /> : (
                                   <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -2182,6 +2195,11 @@ function GroupGallery({ groupId }: { groupId: string }) {
           </>
         ) : null}
       </motion.section>
+      <ActionConfirmation
+        action={confirmation}
+        onDismiss={() => setConfirmation(null)}
+        fallbackFocus={confirmationFallback}
+      />
     </main>
   );
 }
