@@ -16,7 +16,7 @@ export default async function HomePage({
   return (
     <LandingShell titleId="landing-title">
       <SignedInRedirect />
-      <h1 id="landing-title">Photo sharing app on Steroids</h1>
+      <h1 id="landing-title">Photo sharing app on Steroids!</h1>
       <p className={styles.description}>
         <ReadingSweep text="Bring everyone’s event photos into *one shared album*. Invite friends to add their shots, *find photos by face*, and download the *full-resolution originals*." />
       </p>

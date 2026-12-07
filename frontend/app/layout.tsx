@@ -6,7 +6,7 @@ import ToastViewport from "../components/ToastViewport";
 import { AppStartup } from "../components/AppStartup";
 
 export const metadata: Metadata = {
-  title: "pickME — Event photos together",
+  title: "pickME | Share photos with friends",
   description: "Your event photos, together.",
 };
 
