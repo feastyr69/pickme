@@ -1111,6 +1111,17 @@ function GroupGallery({ groupId }: { groupId: string }) {
   const processingCount = activePhotoIDs.size;
   const facesProcessing =
     processingCount > 0 || ["queued", "running"].includes(overview.recluster_status);
+  const photosInProgress = processingCount > 0 || uploads.some(
+    (upload) => upload.state === "queued" || upload.state === "uploading" || upload.state === "processing",
+  );
+  const galleryStatus =
+    overviewGroupId === groupId && overview.face_groups.length === 0
+      ? photosInProgress
+        ? "processing"
+        : totalPhotos === 0 && !facesProcessing
+          ? "empty"
+          : null
+      : null;
   const selectedFaceGroupSet = useMemo(() => new Set(selectedFaceGroupIDs), [selectedFaceGroupIDs]);
 
   function toggleFaceGroupSelection(faceGroupID: string) {
@@ -1908,7 +1919,66 @@ function GroupGallery({ groupId }: { groupId: string }) {
                 },
               }}
             >
-              {overview.face_groups.length === 0 && (facesProcessing || totalPhotos > 0) && (
+              {galleryStatus && (
+                <div className="gallery-photo-status" role="status">
+                  <svg
+                    key={galleryStatus}
+                    className="gallery-status-media"
+                    viewBox="0 0 240 240"
+                    fill="none"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <path
+                      d="M61 26C94 21 154 22 181 29C207 35 218 53 218 80L216 169C215 202 198 215 167 218L73 217C42 215 25 201 23 170L22 78C22 48 34 31 61 26Z"
+                      fill="var(--color-primary-soft)"
+                    />
+                    <rect x="57" y="54" width="122" height="139" rx="16" transform="rotate(13 118 123)" fill="var(--color-surface-raised)" stroke="var(--color-primary-border)" strokeWidth="2" />
+                    <g transform="rotate(-9 110 120)">
+                      <rect x="49" y="48" width="122" height="139" rx="16" fill="var(--color-surface)" stroke="var(--color-primary-border)" strokeWidth="2" />
+                      <rect x="60" y="59" width="100" height="93" rx="10" fill="var(--color-primary-soft)" />
+                      {galleryStatus === "processing" ? (
+                        <g stroke="var(--color-primary)" strokeWidth="3" strokeLinecap="round">
+                          <circle cx="110" cy="105" r="27" />
+                          <path d="M99 101h1m20 0h1m-20 13q9 9 18 0" />
+                        </g>
+                      ) : (
+                        <g stroke="var(--color-primary)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                          <circle cx="130" cy="85" r="8" />
+                          <path d="m70 135 25-31 20 21 12-12 23 22" />
+                        </g>
+                      )}
+                      <path d="M92 167h36" stroke="var(--color-primary-border)" strokeWidth="3" strokeLinecap="round" />
+                    </g>
+                    {galleryStatus === "processing" ? (
+                      <g className="gallery-scan-glass">
+                        <g transform="translate(-30 -18)" stroke="var(--color-primary)" strokeWidth="6" strokeLinecap="round">
+                          <path d="m169 146 27 30" strokeWidth="11" />
+                          <circle cx="150" cy="128" r="28" fill="var(--color-surface)" fillOpacity=".38" />
+                          <path d="M132 127a18 18 0 0 1 16-17" stroke="var(--color-surface)" strokeWidth="3" />
+                        </g>
+                      </g>
+                    ) : (
+                      <>
+                        <circle cx="174" cy="161" r="29" fill="var(--color-primary)" stroke="var(--color-surface)" strokeWidth="4" />
+                        <path d="M174 149v24m-12-12h24" stroke="var(--color-surface)" strokeWidth="4" strokeLinecap="round" />
+                      </>
+                    )}
+                  </svg>
+                  {galleryStatus === "processing" ? (
+                    <>
+                      <h3>Getting your photos ready…</h3>
+                      <p>We’ll look for faces as your photos finish uploading. Any face groups we find will appear here.</p>
+                    </>
+                  ) : (
+                    <>
+                      <h3>No photos yet <img className="gallery-title-emoji" src="/emoji/apple/broken-heart.png" alt="" /></h3>
+                      <p>Add photos to start your gallery and find familiar faces.</p>
+                    </>
+                  )}
+                </div>
+              )}
+              {!galleryStatus && overview.face_groups.length === 0 && (facesProcessing || totalPhotos > 0) && (
                 <p className="face-results-empty" role="status">
                   <svg
                     className="face-results-icon"
@@ -2154,20 +2224,6 @@ function GroupGallery({ groupId }: { groupId: string }) {
                 </motion.div>
               </section>
             )}
-            {overview.face_groups.length === 0 &&
-              totalPhotos === 0 &&
-              overview.no_face_count === 0 &&
-              overview.unprocessed_count === 0 &&
-              overview.unsure_count === 0 &&
-              !facesProcessing && (
-                <div className="gallery-empty">
-                  <span className="empty-mark" aria-hidden="true">
-                    ✳
-                  </span>
-                  <h2>Every great gallery starts with one photo</h2>
-                  <p>Add photos to find people and group the moments they share.</p>
-                </div>
-              )}
             {(reclusterError || overview.recluster_status === "failed") && (
               <div className="mt-4 flex justify-end">
                 <button

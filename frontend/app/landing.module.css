@@ -111,7 +111,7 @@
     font-size: clamp(2rem, calc(0.625rem + 7vw), 3.25rem);
   }
 
-  .hero:has(> :global(#landing-title)) .google {
+  .hero:has(:global(#landing-title)) .google {
     gap: 8px;
     width: max-content;
     max-width: 100%;
@@ -129,11 +129,11 @@
 }
 
 @media (min-width: 391px) and (max-width: 599px) and (min-height: 700px) {
-  .hero:has(> :global(#landing-title)) h1 {
+  .hero:has(:global(#landing-title)) h1 {
     font-size: clamp(2.33rem, calc(21.4vw - 46.2px), 3.25rem);
   }
 
-  .hero:has(> :global(#landing-title)) .description {
+  .hero:has(:global(#landing-title)) .description {
     font-size: clamp(0.875rem, calc(4vw - 1.6px), 1rem);
   }
 }
@@ -203,4 +203,156 @@ a.google {
   .description {
     margin-bottom: 10px;
   }
+}
+
+.welcomeActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.welcomeActions .google {
+  width: auto;
+  padding-inline: 18px;
+}
+
+.welcomeActions .error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.welcomeProgress {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.page[data-welcome] {
+  position: relative;
+  padding-top: calc(54px + env(safe-area-inset-top));
+}
+
+.onboardingBack {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 999px;
+  text-decoration: none;
+  font-weight: 650;
+}
+
+.hero > a.onboardingPrimary,
+.onboardingPrimary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 44px;
+  width: fit-content;
+  padding-inline: 14px;
+  text-decoration: none;
+}
+
+.onboardingBack {
+  position: absolute;
+  z-index: 1;
+  top: max(8px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  min-height: 44px;
+  padding: 0 14px;
+  color: #19332a;
+  border: 1px solid rgb(25 51 42 / 16%);
+  background: rgb(255 255 255 / 82%);
+  backdrop-filter: blur(12px);
+}
+
+.onboardingBack span { font-size: 1.35em; line-height: 1; }
+.onboardingPrimary:focus-visible, .onboardingBack:focus-visible {
+  outline: 3px solid #466b55;
+  outline-offset: 3px;
+}
+
+.artworkMotion { position: absolute; inset: 0; }
+
+.page:has(> .portrait[data-portrait="signin"]) {
+  grid-template-rows: minmax(min-content, 45svh) minmax(min-content, 1fr);
+}
+
+.portrait[data-portrait="signin"] {
+  max-height: none;
+  flex: none;
+  overflow: clip;
+  /* Limit the frame to the uncropped height of the home artwork. */
+  width: min(100%, 640px);
+  height: min(55svh, calc(min(88vw, 640px) * 1365 / 1095));
+}
+
+.portrait[data-portrait="signin"] img {
+  width: auto;
+  max-width: none;
+  inset-inline: auto;
+  left: 50%;
+  translate: -50% 0;
+}
+
+@media (max-width: 599px) {
+  .portrait[data-portrait="signin"] {
+    width: 100%;
+    height: min(55svh, calc(100vw * 1365 / 1095));
+  }
+}
+
+.page[data-welcome] .hero h1,
+.page[data-welcome] .description,
+.page[data-welcome] .portrait { animation: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .onboardingPrimary, .onboardingBack { transition: transform 160ms ease-out; }
+  .onboardingPrimary:active, .onboardingBack:active { transform: scale(.97); }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .onboardingBack { background: white; backdrop-filter: none; }
+}
+
+.emphasis {
+  position: relative;
+  display: inline-block;
+  font-weight: 700;
+}
+
+.emphasis span { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .emphasis {
+    animation: revealWeight 90ms 290ms both;
+  }
+
+  .emphasis span {
+    display: block;
+    position: absolute;
+    inset: 0;
+    color: var(--color-muted);
+    font-weight: 400;
+    animation: hideRegular 90ms 290ms both;
+  }
+
+  .page[data-welcome] .emphasis,
+  .page[data-welcome] .emphasis span { animation-delay: 200ms; }
+}
+
+@keyframes revealWeight {
+  from { color: transparent; }
+  to { color: var(--color-ink); }
+}
+
+@keyframes hideRegular {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
