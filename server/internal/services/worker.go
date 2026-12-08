@@ -75,7 +75,7 @@ func (wp *WorkerPool) ReclusterStatus(groupID string) string {
 
 func (wp *WorkerPool) worker(id int) {
 	for job := range wp.JobQueue {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 		err := wp.processor.Process(ctx, job)
 		cancel()
 		if err != nil {

@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -56,27 +59,51 @@ func NewFaceExtractorClient(baseURL, apiKey string) (*FaceExtractorClient, error
 }
 
 func (c *FaceExtractorClient) Extract(ctx context.Context, imageURL string) ([]DetectedFace, error) {
+	return c.extractWithRetry(ctx, imageURL, 500*time.Millisecond)
+}
+
+func (c *FaceExtractorClient) extractWithRetry(ctx context.Context, imageURL string, backoff time.Duration) ([]DetectedFace, error) {
+	for attempt := 1; ; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		faces, retryable, err := c.extractOnce(ctx, imageURL)
+		if !retryable || attempt == 3 {
+			return faces, err
+		}
+		timer := time.NewTimer(backoff)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return nil, ctx.Err()
+		case <-timer.C:
+		}
+		backoff *= 2
+	}
+}
+
+func (c *FaceExtractorClient) extractOnce(ctx context.Context, imageURL string) ([]DetectedFace, bool, error) {
 	body, err := json.Marshal(struct {
 		ImageURL string `json:"image_url"`
 	}{ImageURL: imageURL})
 	if err != nil {
-		return nil, fmt.Errorf("encode face extraction request: %w", err)
+		return nil, false, fmt.Errorf("encode face extraction request: %w", err)
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(body))
 	if err != nil {
-		return nil, fmt.Errorf("create face extraction request: %w", err)
+		return nil, false, fmt.Errorf("create face extraction request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+c.apiKey)
 
 	resp, err := c.client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("call face extractor: %w", err)
+		return nil, isTemporaryExtractorError(err), fmt.Errorf("call face extractor: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		message, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		return nil, fmt.Errorf("face extractor returned %s: %s", resp.Status, strings.TrimSpace(string(message)))
+		return nil, isRetryableExtractorStatus(resp.StatusCode), fmt.Errorf("face extractor returned %s: %s", resp.Status, strings.TrimSpace(string(message)))
 	}
 
 	var result struct {
@@ -84,10 +111,27 @@ func (c *FaceExtractorClient) Extract(ctx context.Context, imageURL string) ([]D
 	}
 	decoder := json.NewDecoder(io.LimitReader(resp.Body, maxExtractorResponseSize))
 	if err := decoder.Decode(&result); err != nil {
-		return nil, fmt.Errorf("decode face extractor response: %w", err)
+		return nil, isTemporaryExtractorError(err), fmt.Errorf("decode face extractor response: %w", err)
 	}
 	if result.Faces == nil {
-		return nil, fmt.Errorf("face extractor response is missing faces")
+		return nil, false, fmt.Errorf("face extractor response is missing faces")
 	}
-	return *result.Faces, nil
+	return *result.Faces, false, nil
+}
+
+func isTemporaryExtractorError(err error) bool {
+	var networkErr net.Error
+	return (errors.As(err, &networkErr) && networkErr.Timeout()) ||
+		errors.Is(err, io.EOF) || errors.Is(err, syscall.ECONNRESET) ||
+		errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, syscall.EPIPE)
+}
+
+func isRetryableExtractorStatus(status int) bool {
+	switch status {
+	case http.StatusRequestTimeout, http.StatusTooManyRequests, http.StatusInternalServerError,
+		http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+		return true
+	default:
+		return false
+	}
 }
