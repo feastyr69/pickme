@@ -164,6 +164,9 @@ function GroupGallery({ groupId }: { groupId: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [uploads, setUploads] = useState<UploadItem[]>([]);
+  const hasPendingUploads = uploads.some(
+    (upload) => upload.state === "queued" || upload.state === "uploading",
+  );
   const [uploading, setUploading] = useState(false);
   const [userId, setUserId] = useState("");
   const [uploadQueueLoaded, setUploadQueueLoaded] = useState(false);
@@ -607,6 +610,18 @@ function GroupGallery({ groupId }: { groupId: string }) {
     void load();
     return () => controller.abort();
   }, [groupId, loadOverview, router, readAttempt]);
+
+  useEffect(() => {
+    if (!hasPendingUploads) return;
+
+    function confirmBeforeUnload(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = "true";
+    }
+
+    window.addEventListener("beforeunload", confirmBeforeUnload);
+    return () => window.removeEventListener("beforeunload", confirmBeforeUnload);
+  }, [hasPendingUploads]);
 
   useEffect(() => {
     if (!userId) return;
@@ -1303,7 +1318,11 @@ function GroupGallery({ groupId }: { groupId: string }) {
                 </div>
                 <div className="photo-upload-copy">
                   <h2 id="upload-title">Add photos</h2>
-                  <p>Drop your photos here, or click anywhere to browse.</p>
+                  <p>
+                    {hasPendingUploads
+                      ? "Keep this tab open until uploads finish. Closing or reloading it will interrupt uploads."
+                      : "Drop your photos here, or click anywhere to browse."}
+                  </p>
                 </div>
               </label>
             </motion.section>
