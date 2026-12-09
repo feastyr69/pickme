@@ -148,6 +148,8 @@ The face worker writes one row per detected face to `face_embeddings` using `pho
 
 Apply `server/migrations/009_group_expiry.sql` before deploying the updated API and frontend. New groups require `duration_days` of 3, 5, or 7. Existing groups keep their current access and have no expiration. The server stops granting access at the deadline. The same cleanup queue handles manual group deletion.
 
+Apply `server/migrations/010_photo_cleanup.sql` before deploying the new API, then deploy the frontend. Photo deletion removes photos from the gallery after the request commits. The API worker removes stored files after the upload URL grace period and retries storage failures. During rollback, keep a compatible cleanup worker running until all jobs drain before rolling back the migration.
+
 The API checks for groups to clean up at startup and every minute. It waits at least five minutes after expiry or manual deletion to let previously issued upload URLs lapse. Cleanup needs permission to list and delete thumbnails and previews in Supabase Storage, and to list and delete object versions in Backblaze B2. Database deletion follows successful storage cleanup. Public preview and thumbnail URLs may remain reachable until storage cleanup finishes.
 
 ### Run the backend

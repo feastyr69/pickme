@@ -1,5 +1,6 @@
 "use client";
 
+import { showToast } from "../../../../../lib/toast";
 import { CheckCheck } from "lucide-react";
 import PhotoSkeleton from "./PhotoSkeleton";
 
@@ -12,7 +13,7 @@ import ActionConfirmation, { type ConfirmationAction } from "../../../../../comp
 import SelectionPanel from "../../../../../components/SelectionPanel";
 import GroupPickerDrawer from "../../../../../components/GroupPickerDrawer";
 import { LoadingLabel, Skeleton } from "../../../../../components/Loading";
-import SlowServerNotice from "../../../../../components/SlowServerNotice";
+import SlowServerNotice, { useSlowServerStatus } from "../../../../../components/SlowServerNotice";
 import { supabase } from "../../../../../lib/supabase";
 
 type Photo = {
@@ -70,7 +71,6 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
   const [error, setError] = useState("");
   const [downloadError, setDownloadError] = useState("");
   const [confirmation, setConfirmation] = useState<ConfirmationAction | null>(null);
-  const [deleteError, setDeleteError] = useState("");
   const [downloading, setDownloading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [selectionMode, setSelectionMode] = useState(false);
@@ -230,31 +230,6 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
     }
   }
 
-  async function deletePhoto(photo: Photo) {
-    if (deleting) return;
-
-    setDeleting(true);
-    setDeleteError("");
-    try {
-      const { data, error: sessionError } = await supabase!.auth.getSession();
-      if (sessionError) throw sessionError;
-      const token = data.session?.access_token;
-      if (!token) throw new Error("Sign in to delete this photo.");
-      const response = await fetch(`${api}/api/photos/${encodeURIComponent(photo.id)}`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!response.ok) throw new Error((await response.text()) || "Could not delete this photo.");
-
-      setPhotos((current) => current.filter((item) => item.id !== photo.id));
-      setActivePhoto(null);
-    } catch (failure) {
-      setDeleteError(failure instanceof Error ? failure.message : "Could not delete this photo.");
-    } finally {
-      setDeleting(false);
-    }
-  }
-
   const selectedPhotos = photos.filter((photo) => selectedPhotoIDs.has(photo.id));
   const allSelected = photos.length > 0 && photos.every((item) => selectedPhotoIDs.has(item.id));
   const selectAllLabel = allSelected ? "Deselect all" : "Select all";
@@ -272,7 +247,6 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
     setSelectionMode(false);
     setSelectionMenuOpen(false);
     setSelectedPhotoIDs(new Set());
-    setDeleteError("");
   }
 
   async function downloadSelectedPhotos() {
@@ -321,44 +295,49 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
     }
   }
 
-  async function deleteSelectedPhotos(targets: Photo[]) {
+  async function requestPhotoDeletion(targets: Photo[], fromSelection: boolean) {
     if (deleting || targets.length === 0) return;
     setDeleting(true);
-    setDeleteError("");
-    const deletedIDs: string[] = [];
-    const failedIDs: string[] = [];
+    const ids = targets.map((photo) => photo.id);
     try {
       const { data, error: sessionError } = await supabase!.auth.getSession();
       if (sessionError) throw sessionError;
       const token = data.session?.access_token;
-      if (!token) throw new Error("Sign in to delete these photos.");
-      for (const photo of targets) {
-        try {
-          const response = await fetch(`${api}/api/photos/${encodeURIComponent(photo.id)}`, {
-            method: "DELETE",
-            headers: { Authorization: `Bearer ${token}` },
-          });
-          if (!response.ok) throw new Error((await response.text()) || "Could not delete photo.");
-          deletedIDs.push(photo.id);
-        } catch {
-          failedIDs.push(photo.id);
-        }
+      if (!token) throw new Error("Sign in to delete photos.");
+
+      const path = fromSelection
+        ? `/api/groups/${encodeURIComponent(groupId)}/photos/delete`
+        : `/api/photos/${encodeURIComponent(ids[0])}`;
+      const response = await fetch(`${api}${path}`, {
+        method: fromSelection ? "POST" : "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(fromSelection ? { "Content-Type": "application/json" } : {}),
+        },
+        body: fromSelection ? JSON.stringify({ photo_ids: ids }) : undefined,
+      });
+      if (!response.ok) {
+        throw new Error(response.status === 404
+          ? "One or more photos are no longer available."
+          : (await response.text()).trim() || "Could not request photo deletion.");
       }
-      setPhotos((current) => current.filter((photo) => !deletedIDs.includes(photo.id)));
-      setSelectedPhotoIDs(new Set(failedIDs));
-      if (failedIDs.length) {
-        setDeleteError(`${deletedIDs.length} deleted. ${failedIDs.length} could not be deleted; try again.`);
-      } else {
-        stopPhotoSelection();
-      }
+
+      const removed = new Set(ids);
+      setPhotos((current) => current.filter((photo) => !removed.has(photo.id)));
+      setActivePhoto((current) => current && removed.has(current.id) ? null : current);
+      if (fromSelection) stopPhotoSelection();
+      showToast(ids.length === 1 ? "Photo deletion requested" : `Deletion requested for ${ids.length} photos`);
     } catch (failure) {
-      setDeleteError(failure instanceof Error ? failure.message : "Could not delete selected photos.");
+      const message = failure instanceof Error ? failure.message : "Could not request photo deletion.";
+      showToast(message, "error");
     } finally {
       setDeleting(false);
     }
   }
 
   const isAllPhotos = collectionId === "all";
+  const slowStatus = useSlowServerStatus(loading, `${groupId}:${collectionId}:${readAttempt}`);
+
   const photoCount = loading ? (
     <Skeleton className="mt-3 h-4 w-20 rounded-md" />
   ) : error ? null : (
@@ -424,7 +403,6 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
                     if (selectionMenuOpen) stopPhotoSelection();
                     else {
                       setSelectedPhotoIDs(new Set());
-                      setDeleteError("");
                       setSelectionMode(true);
                       setSelectionMenuOpen(true);
                     }
@@ -497,7 +475,7 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
                             title: `Delete ${count} selected ${count === 1 ? "photo" : "photos"}?`,
                             description: "Deletion is permanent and cannot be undone.",
                             label: "Delete selected",
-                            run: () => deleteSelectedPhotos(targets),
+                            run: () => requestPhotoDeletion(targets, true),
                           });
                         }}
                         disabled={selectedPhotos.length === 0 || deleting || downloading}
@@ -507,7 +485,6 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
                         <span>{deleting ? "Deleting…" : "Delete"}</span>
                       </motion.button>
                       {downloadError && <p className="ios-gallery-selection-error" role="alert">{downloadError}</p>}
-                      {deleteError && <p className="ios-gallery-selection-error" role="alert">{deleteError}</p>}
                     </SelectionPanel>
                   )}
                 </AnimatePresence>
@@ -515,9 +492,10 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
             )}
           </div>
         )}
-        {loading && <SlowServerNotice key={`${groupId}:${collectionId}:${readAttempt}`} />}
         {loading ? (
-          <PhotoSkeleton />
+          <SlowServerNotice status={slowStatus}>
+            <PhotoSkeleton />
+          </SlowServerNotice>
         ) : error ? (
           <motion.div
             className="ios-gallery-state mx-auto mt-12 max-w-[520px] rounded-[28px] border border-[var(--color-border)] bg-[var(--color-surface)] px-6 py-10 text-center shadow-[var(--shadow-elevation-1)] sm:px-10 sm:py-12"
@@ -714,10 +692,10 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
                       title: "Delete this photo?",
                       description: "This photo will be permanently deleted. This cannot be undone.",
                       label: "Delete photo",
-                      run: () => deletePhoto(activePhoto),
+                      run: () => requestPhotoDeletion([activePhoto], false),
                     })}
                   >
-                    {deleting ? <LoadingLabel>Deleting…</LoadingLabel> : (
+                    {deleting ? <LoadingLabel>Requesting deletion…</LoadingLabel> : (
                       <>
                         <svg aria-hidden="true" className="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M3.5 5.5h13M7 5.5V3.8h6v1.7m2.5 0-.8 11H5.3l-.8-11m3.8 3v5m3.4-5v5" />
@@ -741,7 +719,6 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
                   </button>
                 </div>
               {downloadError && <p className="ios-lightbox-error mt-3 rounded-xl border border-[var(--color-danger-border)]/20 bg-[var(--color-danger)] px-4 py-2.5 text-sm text-white" role="alert">{downloadError}</p>}
-              {deleteError && <p className="ios-lightbox-error mt-3 rounded-xl border border-[var(--color-danger-border)]/20 bg-[var(--color-danger)] px-4 py-2.5 text-sm text-white" role="alert">{deleteError}</p>}
             </motion.section>
           </motion.div>
         )}

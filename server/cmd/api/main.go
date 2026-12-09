@@ -42,6 +42,7 @@ func main() {
 	cleanupCtx, stopCleanup := context.WithCancel(context.Background())
 	defer stopCleanup()
 	go services.RunGroupCleanup(cleanupCtx, groupStore, dualStorage)
+	go services.RunPhotoCleanup(cleanupCtx, photoStore, dualStorage)
 	groupHandler := &handlers.GroupHandler{Store: groupStore}
 	jwtVerifier, err := middleware.NewSupabaseJWTVerifier(os.Getenv("SUPABASE_URL"))
 	if err != nil {
@@ -105,6 +106,7 @@ func main() {
 	mux.Handle("GET /api/groups/{id}/unprocessed-photos", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.ListUnprocessedPhotos)))
 	mux.Handle("GET /api/photos/{id}/download", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.DownloadOriginal)))
 	mux.Handle("DELETE /api/photos/{id}", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.DeletePhoto)))
+	mux.Handle("POST /api/groups/{id}/photos/delete", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.DeletePhotos)))
 	mux.Handle("POST /api/groups", jwtVerifier.Middleware(http.HandlerFunc(groupHandler.CreateGroup)))
 	mux.Handle("GET /api/groups", jwtVerifier.Middleware(http.HandlerFunc(groupHandler.ListGroups)))
 	mux.Handle("PATCH /api/groups/{id}", jwtVerifier.Middleware(http.HandlerFunc(groupHandler.RenameGroup)))

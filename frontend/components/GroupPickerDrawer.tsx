@@ -8,7 +8,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { usePathname, useRouter } from "next/navigation";
 import LinkPendingStatus from "./LinkPendingStatus";
 import { LoadingLabel, Skeleton } from "./Loading";
-import SlowServerNotice from "./SlowServerNotice";
+import SlowServerNotice, { useSlowServerStatus } from "./SlowServerNotice";
 import { supabase } from "../lib/supabase";
 
 type Group = { id: string; name: string; created_at: string; is_owner: boolean; expires_at: string | null };
@@ -117,6 +117,8 @@ export default function GroupPickerDrawer({
   const closeRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const fade = { duration: shouldReduceMotion ? 0.1 : 0.18 };
+
+  const slowStatus = useSlowServerStatus(open && loading, readAttempt);
 
   function dismissWizard() {
     if (!creatingRef.current) setWizardVisible(false);
@@ -540,24 +542,25 @@ export default function GroupPickerDrawer({
             </svg>
           </button>
         </div>
-        {open && loading && <SlowServerNotice key={readAttempt} />}
         {loading ? (
-          <div
-            className="group-picker-loading"
-            role="status"
-            aria-label="Loading your groups"
-            aria-busy="true"
-          >
-            {[0, 1, 2].map((item) => (
-              <div className="group-picker-skeleton" key={item} aria-hidden="true">
-                <Skeleton className="size-10 rounded-[14px]" />
-                <div className="min-w-0 flex-1">
-                  <Skeleton className="h-4 w-2/3 rounded-md" />
-                  <Skeleton className="mt-2 h-3 w-20 rounded-md" />
+          <SlowServerNotice status={slowStatus}>
+            <div
+              className="group-picker-loading"
+              role="status"
+              aria-label="Loading your groups"
+              aria-busy="true"
+            >
+              {[0, 1, 2].map((item) => (
+                <div className="group-picker-skeleton" key={item} aria-hidden="true">
+                  <Skeleton className="size-10 rounded-[14px]" />
+                  <div className="min-w-0 flex-1">
+                    <Skeleton className="h-4 w-2/3 rounded-md" />
+                    <Skeleton className="mt-2 h-3 w-20 rounded-md" />
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          </SlowServerNotice>
         ) : groups.length === 0 ? (
           <p className="group-picker-empty">Your groups will appear here after you create one.</p>
         ) : (

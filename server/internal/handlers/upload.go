@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"archive/zip"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -95,6 +96,10 @@ func (h *UploadHandler) PresignUploads(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Unsupported original_content_type", http.StatusUnsupportedMediaType)
 		return
 	}
+	// Finish issuing uploads within the cleanup grace beyond the signed URL lifetime.
+	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
+	defer cancel()
+	r = r.WithContext(ctx)
 	owned, err := h.Groups.UserCanAccessGroup(r.Context(), userID, req.GroupID)
 	if err != nil {
 		http.Error(w, "Failed to verify group", http.StatusInternalServerError)
@@ -137,7 +142,7 @@ func (h *UploadHandler) PresignUploads(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	thumbPut, previewPut, originalPut, thumbURL, previewURL, originalKey, err := h.Storage.PresignImageUploads(r.Context(), req.GroupID, photoID, ext, req.OriginalContentType, req.OriginalSize, deadline)
-	if err != nil {
+	if err != nil || ctx.Err() != nil {
 		http.Error(w, "Failed to create upload URLs", http.StatusInternalServerError)
 		return
 	}
@@ -595,33 +600,53 @@ func (h *UploadHandler) DeletePhoto(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid photo ID", http.StatusBadRequest)
 		return
 	}
-	photo, err := h.Photos.GetPhotoByIDForMember(r.Context(), photoID.String(), userID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		http.NotFound(w, r)
+	h.requestPhotoDeletion(w, r, "", userID, []string{photoID.String()})
+}
+
+func (h *UploadHandler) DeletePhotos(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
+	groupID, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
-		http.Error(w, "Failed to fetch photo", http.StatusInternalServerError)
+		http.Error(w, "Invalid group ID", http.StatusBadRequest)
 		return
 	}
-	if !h.Storage.ValidOriginalKey(photo.GroupID, photo.ID, photo.OriginalKey) {
-		http.Error(w, "Photo has invalid storage metadata", http.StatusInternalServerError)
+	var req photoZipRequest
+	if err := decodeJSON(w, r, &req); err != nil || len(req.PhotoIDs) == 0 {
+		http.Error(w, "Select at least one photo", http.StatusBadRequest)
 		return
 	}
-	if err := h.Storage.DeletePhotoObjects(r.Context(), photo.GroupID, photo.ID, photo.OriginalKey); err != nil {
-		http.Error(w, "Could not remove all photo files from storage; retry deletion", http.StatusBadGateway)
-		return
+	seen := make(map[string]bool, len(req.PhotoIDs))
+	ids := make([]string, 0, len(req.PhotoIDs))
+	for _, raw := range req.PhotoIDs {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			http.Error(w, "Invalid photo ID", http.StatusBadRequest)
+			return
+		}
+		if !seen[id.String()] {
+			ids = append(ids, id.String())
+			seen[id.String()] = true
+		}
 	}
-	deleted, err := h.Photos.DeletePhotoForUser(r.Context(), photo.ID, userID)
-	if err != nil {
-		http.Error(w, "Failed to delete photo", http.StatusInternalServerError)
-		return
-	}
-	if !deleted {
+	h.requestPhotoDeletion(w, r, groupID.String(), userID, ids)
+}
+
+func (h *UploadHandler) requestPhotoDeletion(w http.ResponseWriter, r *http.Request, groupID, userID string, ids []string) {
+	err := h.Photos.RequestPhotoDeletion(r.Context(), groupID, userID, ids, h.Storage.ValidOriginalKey)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
 		http.NotFound(w, r)
-		return
+	case errors.Is(err, store.ErrInvalidPhotoStorage):
+		http.Error(w, "A selected photo has invalid storage metadata", http.StatusInternalServerError)
+	case err != nil:
+		http.Error(w, "Could not request photo deletion", http.StatusInternalServerError)
+	default:
+		w.WriteHeader(http.StatusAccepted)
 	}
-	w.WriteHeader(http.StatusNoContent)
 }
 
 func originalExtension(contentType string) (string, bool) {
