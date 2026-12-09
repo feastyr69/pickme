@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./styles.css";
 import "./group-ui.css";
 import "./loading.css";
+import { SlowServerProvider } from "../components/SlowServerNotice";
 import ToastViewport from "../components/ToastViewport";
 import { AppStartup } from "../components/AppStartup";
 
@@ -15,8 +16,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en">
       <body>
         <AppStartup>
-          <div className="app-shell">{children}</div>
-          <ToastViewport />
+          <SlowServerProvider>
+            <div className="app-shell">{children}</div>
+            <ToastViewport />
+          </SlowServerProvider>
         </AppStartup>
       </body>
     </html>

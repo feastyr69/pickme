@@ -23,7 +23,7 @@ import FaceGroupGuide from "../../../components/FaceGroupGuide";
 import LinkPendingStatus from "../../../components/LinkPendingStatus";
 import GroupPickerDrawer from "../../../components/GroupPickerDrawer";
 import { LoadingLabel, Skeleton, Spinner } from "../../../components/Loading";
-import SlowServerNotice, { useSlowServerStatus } from "../../../components/SlowServerNotice";
+import { useSlowServerStatus } from "../../../components/SlowServerNotice";
 import { getFaceBlobClipPath } from "../../../lib/faceBlob";
 import { supabase } from "../../../lib/supabase";
 import { uploadPhoto } from "../../../lib/uploadPhoto";
@@ -1218,7 +1218,7 @@ function GroupGallery({ groupId }: { groupId: string }) {
     }
   }
 
-  const slowStatus = useSlowServerStatus(loading, `${groupId}:${readAttempt}`);
+  useSlowServerStatus(loading, `${groupId}:${readAttempt}`);
 
   return (
     <main className="groups-shell ios-group-page">
@@ -1247,9 +1247,7 @@ function GroupGallery({ groupId }: { groupId: string }) {
           )}
         </div>
         {loading && !group ? (
-          <SlowServerNotice status={slowStatus}>
-            <GroupSkeleton />
-          </SlowServerNotice>
+          <GroupSkeleton />
         ) : expired ? (
           <div className="gallery-empty" role="status">
             <h2>This group has expired</h2>
@@ -1805,11 +1803,9 @@ function GroupGallery({ groupId }: { groupId: string }) {
               )}
 
             {loading ? (
-              <SlowServerNotice status={slowStatus}>
-                <div role="status" aria-label="Loading collections" aria-busy="true">
-                  <GroupCollectionSkeleton />
-                </div>
-              </SlowServerNotice>
+              <div role="status" aria-label="Loading collections" aria-busy="true">
+                <GroupCollectionSkeleton />
+              </div>
             ) : <>
             {overview.photo_count > 0 && (
               <motion.div

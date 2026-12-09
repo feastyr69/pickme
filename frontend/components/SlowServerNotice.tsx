@@ -1,6 +1,10 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  createContext, useCallback, useContext, useEffect, useId, useRef, useState,
+  type ReactNode,
+} from "react";
+import { useReducedMotion } from "framer-motion";
 import { Spinner } from "./Loading";
 
 const excuses = [
@@ -18,58 +22,90 @@ const excuses = [
 
 type WaitStatus = { excuse: string } | "still-loading" | null;
 
-export function useSlowServerStatus(active: boolean, attempt: string | number): WaitStatus {
-  const [wait, setWait] = useState<{ attempt: string | number; status: WaitStatus } | null>(null);
+const SlowServerContext = createContext<(id: string, status: WaitStatus) => void>(() => {});
+
+export function useSlowServerStatus(active: boolean, attempt: string | number) {
+  const id = useId();
+  const report = useContext(SlowServerContext);
 
   useEffect(() => {
     if (!active) return;
     const show = window.setTimeout(() => {
-      const excuse = excuses[Math.floor(Math.random() * excuses.length)];
-      setWait({ attempt, status: { excuse } });
-    }, 3_000);
-    const update = window.setTimeout(() => {
-      setWait({ attempt, status: "still-loading" });
-    }, 15_000);
+      report(id, { excuse: excuses[Math.floor(Math.random() * excuses.length)] });
+    }, 6_000);
+    const update = window.setTimeout(() => report(id, "still-loading"), 15_000);
     return () => {
       window.clearTimeout(show);
       window.clearTimeout(update);
+      report(id, null);
     };
-  }, [active, attempt]);
-
-  useEffect(() => {
-    if (!active) setWait(null);
-  }, [active]);
-
-  return active && wait?.attempt === attempt ? wait.status : null;
+  }, [active, attempt, id, report]);
 }
 
-export default function SlowServerNotice({
-  status,
-  children,
-}: {
-  status: WaitStatus;
-  children: ReactNode;
-}) {
+export function SlowServerProvider({ children }: { children: ReactNode }) {
+  const [waiting, setWaiting] = useState(() => new Map<string, NonNullable<WaitStatus>>());
+  const report = useCallback((id: string, status: WaitStatus) => {
+    setWaiting((current) => {
+      if (!status && !current.has(id)) return current;
+      const next = new Map(current);
+      if (status) next.set(id, status);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+
   return (
-    <div className="slow-server-region">
-      <div className={status ? "slow-server-background" : undefined} aria-hidden={status ? true : undefined}>
-        {children}
+    <SlowServerContext.Provider value={report}>
+      {children}
+      <SlowServerOverlay status={waiting.values().next().value ?? null} />
+    </SlowServerContext.Provider>
+  );
+}
+
+function SlowServerOverlay({ status }: { status: WaitStatus }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const reducedMotion = useReducedMotion();
+  const [lastStatus, setLastStatus] = useState<WaitStatus>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (status) {
+      setLastStatus(status);
+      if (!dialog.open) dialog.showModal();
+      return;
+    }
+    if (!dialog.open) return;
+    if (reducedMotion || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      dialog.close();
+      return;
+    }
+    const close = window.setTimeout(() => dialog.close(), 150);
+    return () => window.clearTimeout(close);
+  }, [status, reducedMotion]);
+
+  const message = status ?? lastStatus;
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="slow-server-overlay"
+      data-visible={Boolean(status)}
+      aria-label="Loading pickME"
+      onCancel={(event) => event.preventDefault()}
+      onKeyDown={(event) => event.stopPropagation()}
+    >
+      <div className="slow-server-card" role="status">
+        <Spinner className="size-8" />
+        {message === "still-loading" ? (
+          <p>Still loading…</p>
+        ) : message ? (
+          <>
+            <p>{message.excuse}</p>
+            <p>Give us about 15 seconds to get started.</p>
+          </>
+        ) : null}
       </div>
-      <div className={status ? "slow-server-overlay" : undefined} role="status">
-        {status && (
-          <div className="slow-server-card">
-            <Spinner className="size-8" />
-            {status === "still-loading" ? (
-              <p>Still loading…</p>
-            ) : (
-              <>
-                <p>{status.excuse}</p>
-                <p>Give us about 15 seconds to get started.</p>
-              </>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
+    </dialog>
   );
 }

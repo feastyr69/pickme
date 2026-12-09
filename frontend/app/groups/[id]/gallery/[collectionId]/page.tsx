@@ -13,7 +13,7 @@ import ActionConfirmation, { type ConfirmationAction } from "../../../../../comp
 import SelectionPanel from "../../../../../components/SelectionPanel";
 import GroupPickerDrawer from "../../../../../components/GroupPickerDrawer";
 import { LoadingLabel, Skeleton } from "../../../../../components/Loading";
-import SlowServerNotice, { useSlowServerStatus } from "../../../../../components/SlowServerNotice";
+import { useSlowServerStatus } from "../../../../../components/SlowServerNotice";
 import { supabase } from "../../../../../lib/supabase";
 
 type Photo = {
@@ -364,7 +364,7 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
   }
 
   const isAllPhotos = collectionId === "all";
-  const slowStatus = useSlowServerStatus(loading, `${groupId}:${collectionId}:${readAttempt}`);
+  useSlowServerStatus(loading, `${groupId}:${collectionId}:${readAttempt}`);
 
   const photoCount = loading ? (
     <Skeleton className="mt-3 h-4 w-20 rounded-md" />
@@ -521,9 +521,7 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
           </div>
         )}
         {loading ? (
-          <SlowServerNotice status={slowStatus}>
-            <PhotoSkeleton />
-          </SlowServerNotice>
+          <PhotoSkeleton />
         ) : error ? (
           <motion.div
             className="ios-gallery-state mx-auto mt-12 max-w-[520px] rounded-[28px] border border-[var(--color-border)] bg-[var(--color-surface)] px-6 py-10 text-center shadow-[var(--shadow-elevation-1)] sm:px-10 sm:py-12"
