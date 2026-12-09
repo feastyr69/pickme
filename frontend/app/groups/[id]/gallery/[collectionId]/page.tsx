@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckCheck } from "lucide-react";
 import PhotoSkeleton from "./PhotoSkeleton";
 
 import { initialReadError, initialReadSignal } from "../../../../../lib/initialRead";
@@ -156,7 +157,7 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
     function closeOnOutsideClick(event: MouseEvent) {
       if (
         event.target instanceof Element &&
-        !event.target.closest(".ios-photo-tile, .action-confirmation") &&
+        !event.target.closest(".ios-photo-tile, .action-confirmation, .selection-bottom-bar") &&
         !selectionControlsRef.current?.contains(event.target)
       ) {
         stopPhotoSelection();
@@ -255,6 +256,8 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
   }
 
   const selectedPhotos = photos.filter((photo) => selectedPhotoIDs.has(photo.id));
+  const allSelected = photos.length > 0 && photos.every((item) => selectedPhotoIDs.has(item.id));
+  const selectAllLabel = allSelected ? "Deselect all" : "Select all";
 
   function togglePhotoSelection(photoID: string) {
     setSelectedPhotoIDs((current) => {
@@ -427,7 +430,7 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
                     }
                   }}
                 >
-                  <AnimatePresence mode="wait" initial={false}>
+                  <AnimatePresence initial={false}>
                     <motion.svg
                       key={selectionMenuOpen ? "close" : "select"}
                       viewBox="0 0 26 26"
@@ -447,12 +450,32 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
                 </button>
                 <AnimatePresence>
                   {selectionMenuOpen && (
-                    <SelectionPanel id="ios-gallery-selection-menu" className="ios-gallery-selection-menu" label="Photo selection actions">
+                    <SelectionPanel id="ios-gallery-selection-menu" className="ios-gallery-selection-menu" label="Photo selection actions" onClose={() => {
+                      stopPhotoSelection();
+                      selectionToggleRef.current?.focus();
+                    }}>
                       <div className="ios-gallery-selection-menu-heading">
                         <span>Select photos</span>
-                        <span>{selectedPhotos.length} selected</span>
+                        <span role="status">{selectedPhotos.length} selected</span>
                       </div>
-                      <button
+                      <motion.button
+                        whileTap={shouldReduceMotion ? undefined : { scale: 0.94 }}
+                        transition={{ type: "spring", stiffness: 500, damping: 26 }}
+                        className={`ios-gallery-selection-menu-item${allSelected ? " is-all-selected" : ""}`}
+                        title={selectAllLabel}
+                        type="button"
+                        onClick={() => setSelectedPhotoIDs((current) =>
+                          photos.every((photo) => current.has(photo.id))
+                            ? new Set()
+                            : new Set(photos.map((photo) => photo.id))
+                        )}
+                      >
+                        <CheckCheck aria-hidden="true" />
+                        <span>{selectAllLabel}</span>
+                      </motion.button>
+                      <motion.button
+                        whileTap={shouldReduceMotion ? undefined : { scale: 0.94 }}
+                        transition={{ type: "spring", stiffness: 500, damping: 26 }}
                         className="ios-gallery-selection-menu-item"
                         type="button"
                         onClick={() => void downloadSelectedPhotos()}
@@ -461,8 +484,10 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
                       >
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3" /></svg>
                         <span>{downloading ? "Preparing…" : selectedPhotos.length > 1 ? "Download as ZIP" : "Download"}</span>
-                      </button>
-                      <button
+                      </motion.button>
+                      <motion.button
+                        whileTap={shouldReduceMotion ? undefined : { scale: 0.94 }}
+                        transition={{ type: "spring", stiffness: 500, damping: 26 }}
                         className="ios-gallery-selection-menu-item is-destructive"
                         type="button"
                         onClick={() => {
@@ -480,7 +505,7 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
                       >
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
                         <span>{deleting ? "Deleting…" : "Delete"}</span>
-                      </button>
+                      </motion.button>
                       {downloadError && <p className="ios-gallery-selection-error" role="alert">{downloadError}</p>}
                       {deleteError && <p className="ios-gallery-selection-error" role="alert">{deleteError}</p>}
                     </SelectionPanel>
@@ -583,11 +608,22 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
                   whileHover={shouldReduceMotion ? undefined : { y: -2 }}
                   whileTap={shouldReduceMotion ? undefined : { scale: 0.985 }}
                 >
-                  {selectionMode && (
-                    <span className="ios-photo-selection-mark" aria-hidden="true">
-                      <svg viewBox="0 0 20 20"><path d="m4 10 4 4 8-8" /></svg>
-                    </span>
-                  )}
+                  <AnimatePresence>
+                    {selectionMode && (
+                      <motion.span
+                        className="ios-photo-selection-mark"
+                        aria-hidden="true"
+                        initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.7 }}
+                        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.7 }}
+                        animate={shouldReduceMotion ? { opacity: 1 } : {
+                          opacity: 1, scale: selectedPhotoIDs.has(photo.id) ? 1.08 : 1,
+                        }}
+                        transition={shouldReduceMotion ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 25 }}
+                      >
+                        <svg viewBox="0 0 20 20"><path d="m4 10 4 4 8-8" /></svg>
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
                   <motion.img
                     layoutId={`photo-preview-image-${photo.id}`}
                     className="ios-photo-image absolute inset-0 size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.035]"

@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { CheckCheck, Eraser } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
@@ -309,7 +310,7 @@ function GroupGallery({ groupId }: { groupId: string }) {
 
     function handleOutsidePointerDown(event: PointerEvent) {
       const target = event.target;
-      if (target instanceof Element && target.closest("#face-cluster-confirmation")) return;
+      if (target instanceof Element && target.closest("#face-cluster-confirmation, .selection-bottom-bar")) return;
       if (target instanceof Element && target.closest("#face-group-collection")) return;
       if (!faceSelectionControlsRef.current?.contains(target as Node)) closeFaceSelectionMenu();
     }
@@ -1138,6 +1139,8 @@ function GroupGallery({ groupId }: { groupId: string }) {
           : null
       : null;
   const selectedFaceGroupSet = useMemo(() => new Set(selectedFaceGroupIDs), [selectedFaceGroupIDs]);
+  const allSelected = overview.face_groups.length > 0 && overview.face_groups.every((item) => selectedFaceGroupSet.has(item.id));
+  const selectAllLabel = allSelected ? "Deselect all" : "Select all";
 
   function toggleFaceGroupSelection(faceGroupID: string) {
     setSelectedFaceGroupIDs((current) =>
@@ -1871,8 +1874,8 @@ function GroupGallery({ groupId }: { groupId: string }) {
                       setFaceSelectionMenuOpen(true);
                     }
                   }}>
-                    <AnimatePresence mode="wait" initial={false}>
-                      <motion.svg className={faceSelectionMenuOpen ? undefined : "face-selection-mark"} key={faceSelectionMenuOpen ? "close" : "select"} viewBox="0 0 26 26" aria-hidden="true" initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.72, rotate: faceSelectionMenuOpen ? -35 : 35 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} exit={{ opacity: 0, scale: 0.72, rotate: faceSelectionMenuOpen ? 35 : -35 }} transition={{ duration: shouldReduceMotion ? 0.1 : 0.2, ease: [0.22, 1, 0.36, 1] }}>
+                    <AnimatePresence initial={false}>
+                      <motion.svg className={faceSelectionMenuOpen ? undefined : "face-selection-mark"} key={faceSelectionMenuOpen ? "close" : "select"} viewBox="0 0 26 26" aria-hidden="true" initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.72, rotate: faceSelectionMenuOpen ? -35 : 35 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.72, rotate: faceSelectionMenuOpen ? 35 : -35 }} transition={shouldReduceMotion ? { duration: 0.1 } : { type: "spring", stiffness: 420, damping: 28, mass: 0.75 }}>
                         {faceSelectionMenuOpen ? <path d="m7 7 12 12M19 7 7 19" /> : <>
                           <path d="M10.5 3.75h7.75A2.75 2.75 0 0 1 21 6.5v8.75" />
                           <rect x="4.25" y="8.25" width="13.5" height="14.25" rx="3.25" />
@@ -1883,19 +1886,43 @@ function GroupGallery({ groupId }: { groupId: string }) {
                   </button>
                   <AnimatePresence>
                     {faceSelectionMenuOpen && (
-                      <SelectionPanel id="face-selection-menu" className="face-selection-menu" label="Face selection actions" compact>
+                      <SelectionPanel id="face-selection-menu" className="face-selection-menu" label="Face selection actions" compact onClose={() => {
+                        closeFaceSelectionMenu();
+                        faceSelectionToggleRef.current?.focus();
+                      }}>
                         <div className="face-selection-menu-heading">
                           <span>Select faces</span>
                           <span role="status" aria-live="polite">{selectedFaceGroupIDs.length} selected</span>
                         </div>
-                        <button className="face-selection-menu-item" type="button" onClick={() => { setFaceGroupSelectionMode(true); setSelectedFaceGroupIDs(overview.face_groups.map((face) => face.id)); }}>
-                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 9.5 17 19 7" /></svg><span>Select all</span>
-                        </button>
-                        <button className="face-selection-menu-item" type="button" disabled={selectedFaceGroupIDs.length === 0} onClick={() => { setFaceGroupSelectionMode(true); setSelectedFaceGroupIDs([]); }}>
-                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg><span>Clear</span>
-                        </button>
+                        <motion.button
+                          whileTap={shouldReduceMotion ? undefined : { scale: 0.94 }}
+                          transition={{ type: "spring", stiffness: 500, damping: 26 }}
+                          className={`face-selection-menu-item${allSelected ? " is-all-selected" : ""}`}
+                          title={selectAllLabel}
+                          type="button"
+                          onClick={() => setSelectedFaceGroupIDs((current) => {
+                            const currentIDs = new Set(current);
+                            return overview.face_groups.every((face) => currentIDs.has(face.id))
+                              ? []
+                              : overview.face_groups.map((face) => face.id);
+                          })}
+                        >
+                          <CheckCheck aria-hidden="true" /><span>{selectAllLabel}</span>
+                        </motion.button>
+                        <motion.button
+                          whileTap={shouldReduceMotion ? undefined : { scale: 0.94 }}
+                          transition={{ type: "spring", stiffness: 500, damping: 26 }}
+                          className="face-selection-menu-item"
+                          type="button"
+                          disabled={selectedFaceGroupIDs.length === 0}
+                          onClick={() => setSelectedFaceGroupIDs([])}
+                        >
+                          <Eraser aria-hidden="true" /><span>Clear</span>
+                        </motion.button>
                         <div className="face-selection-menu-divider" aria-hidden="true" />
-                        <button
+                        <motion.button
+                          whileTap={shouldReduceMotion ? undefined : { scale: 0.94 }}
+                          transition={{ type: "spring", stiffness: 500, damping: 26 }}
                           className="face-selection-menu-item"
                           type="button"
                           disabled={selectedFaceGroupIDs.length < 2 || processingCount > 0}
@@ -1904,8 +1931,10 @@ function GroupGallery({ groupId }: { groupId: string }) {
                         >
                           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h4a5 5 0 0 1 5 5v5M17 17h-4a5 5 0 0 1-5-5V7" /></svg>
                           <span>Merge</span>
-                        </button>
-                        <button
+                        </motion.button>
+                        <motion.button
+                          whileTap={shouldReduceMotion ? undefined : { scale: 0.94 }}
+                          transition={{ type: "spring", stiffness: 500, damping: 26 }}
                           className="face-selection-menu-item is-destructive"
                           type="button"
                           disabled={selectedFaceGroupIDs.length === 0 || processingCount > 0}
@@ -1914,7 +1943,7 @@ function GroupGallery({ groupId }: { groupId: string }) {
                         >
                           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
                           <span>Remove</span>
-                        </button>
+                        </motion.button>
                       </SelectionPanel>
                     )}
                   </AnimatePresence>
