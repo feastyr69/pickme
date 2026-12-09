@@ -1,13 +1,10 @@
 package handlers
 
 import (
-	"archive/zip"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"log"
 	"net/http"
 	"path"
 	"strings"
@@ -60,7 +57,7 @@ type faceClusterSelectionRequest struct {
 	ClusterIDs []string `json:"cluster_ids"`
 }
 
-type photoZipRequest struct {
+type photoSelectionRequest struct {
 	PhotoIDs []string `json:"photo_ids"`
 }
 
@@ -492,7 +489,7 @@ func (h *UploadHandler) DownloadOriginal(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, http.StatusOK, map[string]string{"download_url": url})
 }
 
-func (h *UploadHandler) DownloadPhotosZip(w http.ResponseWriter, r *http.Request) {
+func (h *UploadHandler) DownloadPhotoLinks(w http.ResponseWriter, r *http.Request) {
 	userID, ok := middleware.UserIDFromContext(r.Context())
 	if !ok {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
@@ -503,9 +500,9 @@ func (h *UploadHandler) DownloadPhotosZip(w http.ResponseWriter, r *http.Request
 		http.Error(w, "Invalid group ID", http.StatusBadRequest)
 		return
 	}
-	var req photoZipRequest
-	if err := decodeJSON(w, r, &req); err != nil || len(req.PhotoIDs) < 2 {
-		http.Error(w, "Select at least two photos", http.StatusBadRequest)
+	var req photoSelectionRequest
+	if err := decodeJSON(w, r, &req); err != nil || len(req.PhotoIDs) < 1 || len(req.PhotoIDs) > 4 {
+		http.Error(w, "Select one to four photos", http.StatusBadRequest)
 		return
 	}
 
@@ -551,42 +548,37 @@ func (h *UploadHandler) DownloadPhotosZip(w http.ResponseWriter, r *http.Request
 		}
 	}
 
-	var archive *zip.Writer
-	started := false
+	deadline, err := h.Groups.GroupDeadline(r.Context(), groupID.String())
+	if errors.Is(err, pgx.ErrNoRows) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		http.Error(w, "Could not verify group expiration", http.StatusInternalServerError)
+		return
+	}
+
+	type downloadFile struct {
+		PhotoID  string `json:"photo_id"`
+		Filename string `json:"filename"`
+		URL      string `json:"download_url"`
+	}
+	keys := make(map[string]string, len(photos))
 	for _, photo := range photos {
-		body, err := h.Storage.GetOriginal(r.Context(), photo.OriginalKey)
+		keys[photo.ID] = photo.OriginalKey
+	}
+	files := make([]downloadFile, 0, len(photos))
+	for _, id := range photoIDs {
+		key := keys[id]
+		url, err := h.Storage.PresignOriginalDownload(r.Context(), key, id, deadline)
 		if err != nil {
-			if !started {
-				http.Error(w, "Could not read a selected photo", http.StatusBadGateway)
-			} else {
-				log.Printf("stream ZIP download for group %s: read photo %s: %v", groupID, photo.ID, err)
-			}
+			http.Error(w, "Failed to create download URL", http.StatusInternalServerError)
 			return
 		}
-		if !started {
-			w.Header().Set("Content-Type", "application/zip")
-			w.Header().Set("Content-Disposition", `attachment; filename="pickme-photos.zip"`)
-			w.Header().Set("Cache-Control", "no-store")
-			archive = zip.NewWriter(w)
-		}
-		entryName := fmt.Sprintf("pickme-%s%s", photo.ID, path.Ext(photo.OriginalKey))
-		entry, createErr := archive.Create(entryName)
-		if createErr != nil {
-			_ = body.Close()
-			log.Printf("stream ZIP download for group %s: create entry %s: %v", groupID, photo.ID, createErr)
-			return
-		}
-		started = true
-		_, copyErr := io.Copy(entry, body)
-		closeErr := body.Close()
-		if copyErr != nil || closeErr != nil {
-			log.Printf("stream ZIP download for group %s: copy photo %s: %v", groupID, photo.ID, errors.Join(copyErr, closeErr))
-			return
-		}
+		files = append(files, downloadFile{PhotoID: id, Filename: fmt.Sprintf("pickme-%s%s", id, path.Ext(key)), URL: url})
 	}
-	if err := archive.Close(); err != nil {
-		log.Printf("stream ZIP download for group %s: finalize archive: %v", groupID, err)
-	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, map[string][]downloadFile{"files": files})
 }
 
 func (h *UploadHandler) DeletePhoto(w http.ResponseWriter, r *http.Request) {
@@ -614,7 +606,7 @@ func (h *UploadHandler) DeletePhotos(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid group ID", http.StatusBadRequest)
 		return
 	}
-	var req photoZipRequest
+	var req photoSelectionRequest
 	if err := decodeJSON(w, r, &req); err != nil || len(req.PhotoIDs) == 0 {
 		http.Error(w, "Select at least one photo", http.StatusBadRequest)
 		return

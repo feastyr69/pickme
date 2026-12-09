@@ -263,21 +263,49 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
       if (sessionError) throw sessionError;
       const token = data.session?.access_token;
       if (!token) throw new Error("Sign in to download these photos.");
-      const response = await fetch(
-        `${api}/api/groups/${encodeURIComponent(groupId)}/photos/download-zip`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ photo_ids: selectedPhotos.map((photo) => photo.id) }),
-        },
-      );
-      if (!response.ok)
-        throw new Error((await response.text()) || "Could not download these photos.");
+      const { downloadZip } = await import("client-zip");
+      const controller = new AbortController();
+      const photoIDs = selectedPhotos.map((photo) => photo.id);
 
-      const archive = await response.blob();
+      async function* fetchFiles() {
+        for (let offset = 0; offset < photoIDs.length; offset += 4) {
+          const response = await fetch(
+            `${api}/api/groups/${encodeURIComponent(groupId)}/photos/download-links`,
+            {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${token}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({ photo_ids: photoIDs.slice(offset, offset + 4) }),
+              signal: controller.signal,
+            },
+          );
+          if (!response.ok)
+            throw new Error((await response.text()) || "Could not create photo download links.");
+
+          const { files } = (await response.json()) as {
+            files: { filename: string; download_url: string }[];
+          };
+          const entries = await Promise.all(
+            files.map(async ({ filename, download_url }) => {
+              try {
+                const original = await fetch(download_url, {
+                  credentials: "omit",
+                  signal: controller.signal,
+                });
+                if (!original.ok) throw new Error("Original unavailable");
+                return { name: filename, input: await original.blob() };
+              } catch {
+                throw new Error("Could not download a selected photo. Try again.");
+              }
+            }),
+          );
+          yield* entries;
+        }
+      }
+
+      const archive = await downloadZip(fetchFiles()).blob().finally(() => controller.abort());
       const url = URL.createObjectURL(archive);
       const anchor = document.createElement("a");
       anchor.href = url;

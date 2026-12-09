@@ -117,6 +117,8 @@ The backend reads `DATABASE_URL`, `SUPABASE_URL`, the storage settings, and `FAC
 
 Create the public Supabase `media` bucket and configure browser CORS on both storage providers for the frontend origin. The storage credentials need permission to delete objects for group deletion. The embedding table must already exist with `photo_id`, `group_id`, `bbox integer[]`, and `embedding vector(512)` columns as described below. Apply `server/migrations/003_face_clusters.sql` after the `groups`, `photos`, and `face_embeddings` tables exist, then apply `server/migrations/004_face_group_search_index.sql`. Set `FACE_MATCH_THRESHOLD` between `0` and `1`; the default `0.50` may need tuning for the extractor/model and your photos.
 
+Gallery ZIP downloads require the private B2 originals bucket to allow S3-compatible `GET` (`s3_get` in native B2 CORS rules) from the deployed frontend origin and `http://localhost:3000` for local development. Keep the existing upload rules. The browser retrieves the originals and builds the ZIP locally. Very large selections depend on available browser resources. Deploy the updated API and frontend together. Gallery tabs open during rollout may need a refresh.
+
 Add the frontend origin and its `/invite/*` path to Supabase Auth's allowed redirect URLs so Google sign-in can return invitees to the invitation they opened.
 
 ### Database
@@ -194,6 +196,7 @@ Set `FACE_EXTRACTOR_URL` to the extractor's base URL if it is not reachable at `
 | `GET` | `/api/groups/{id}/no-face-photos` | Implemented | List processed photos without detected faces |
 | `GET` | `/api/groups/{id}/unprocessed-photos` | Implemented | List photos not run through the new face grouping flow |
 | `GET` | `/api/photos/{id}/download` | Implemented | Request a temporary original download URL |
+| `POST` | `/api/groups/{id}/photos/download-links` | Implemented | Request temporary original download URLs for up to four selected photos |
 
 ## Roadmap
 
@@ -206,5 +209,5 @@ Set `FACE_EXTRACTOR_URL` to the extractor's base URL if it is not reachable at `
 - [x] Group-scoped face clustering and face/no-face collections for new uploads
 - [x] Supabase Google Sign-In and JWT verification middleware
 - [x] Presigned direct uploads to Backblaze B2 and Supabase Storage
-- [ ] ZIP download for a face collection
+- [x] Browser ZIP download for selected photos in a face collection
 - [ ] WebSocket updates for processing and gallery changes

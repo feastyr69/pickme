@@ -95,7 +95,7 @@ func main() {
 	mux.Handle("POST /api/uploads/presign", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.PresignUploads)))
 	mux.Handle("POST /api/uploads/complete", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.CompleteUpload)))
 	mux.Handle("GET /api/groups/{id}/photos", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.ListGroupPhotos)))
-	mux.Handle("POST /api/groups/{id}/photos/download-zip", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.DownloadPhotosZip)))
+	mux.Handle("POST /api/groups/{id}/photos/download-links", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.DownloadPhotoLinks)))
 	mux.Handle("GET /api/groups/{id}/face-groups", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.ListFaceGroups)))
 	mux.Handle("POST /api/groups/{id}/face-groups/merge", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.MergeFaceGroups)))
 	mux.Handle("POST /api/groups/{id}/face-groups/remove", jwtVerifier.Middleware(http.HandlerFunc(uploadHandler.RemoveFaceGroups)))
