@@ -326,7 +326,7 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
       setPhotos((current) => current.filter((photo) => !removed.has(photo.id)));
       setActivePhoto((current) => current && removed.has(current.id) ? null : current);
       if (fromSelection) stopPhotoSelection();
-      showToast(ids.length === 1 ? "Photo deletion requested" : `Deletion requested for ${ids.length} photos`);
+      showToast(ids.length === 1 ? "Photo deleted successfully" : "Photos deleted successfully");
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : "Could not request photo deletion.";
       showToast(message, "error");
