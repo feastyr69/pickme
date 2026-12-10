@@ -13,6 +13,7 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
     "@tailwindcss/postcss": "^4.3.5",
+    "@vercel/analytics": "^2.0.1",
     "animejs": "^4.5.0",
     "client-zip": "^2.6.0",
     "clsx": "^2.1.1",

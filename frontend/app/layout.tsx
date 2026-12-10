@@ -5,6 +5,7 @@ import "./loading.css";
 import { SlowServerProvider } from "../components/SlowServerNotice";
 import ToastViewport from "../components/ToastViewport";
 import { AppStartup } from "../components/AppStartup";
+import { Analytics } from "@vercel/analytics/next"
 
 export const metadata: Metadata = {
   title: "pickME | Share photos with friends",
@@ -21,6 +22,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <ToastViewport />
           </SlowServerProvider>
         </AppStartup>
+        <Analytics />
       </body>
     </html>
   );
