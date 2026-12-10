@@ -173,6 +173,12 @@ Set `FACE_EXTRACTOR_API_KEY` to the same secret in both services before starting
 
 Set `FACE_EXTRACTOR_URL` to the extractor's base URL if it is not reachable at `http://localhost:8000`. Use an HTTPS URL for a hosted extractor and configure the key as a runtime secret on the hosting platform. Deploy the backend with the key first, then deploy the updated extractor with the same key. Rejected requests skip the image download and inference. Your hosting provider may still charge for requests that reach or wake the container.
 
+### Photo upload quota
+
+Apply `server/migrations/011_photo_upload_quota.sql` before deploying the API to all replicas. Each normalized public IP can authorize 100 photos per UTC calendar day, shared across accounts and groups. The API reserves a slot before issuing upload URLs, including for abandoned uploads. Retries with the same photo ID and IP reuse the slot on the same day. The limit resets at 00:00 UTC.
+
+The quota uses the IP directly connected to the API. Visitors connecting through the same reverse proxy IP share one allowance.
+
 ## API endpoints
 
 | Method | Path | Status | Purpose |

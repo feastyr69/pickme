@@ -48,7 +48,9 @@ type PhotoStore struct {
 	Cache *MemoryCache
 }
 
-func (s *PhotoStore) GetOrCreateUploadSession(ctx context.Context, photoID, groupID, userID string) (*PhotoUploadSession, error) {
+var ErrUploadSessionConflict = errors.New("upload ID cannot be reused")
+
+func (s *PhotoStore) GetOrCreateUploadSession(ctx context.Context, photoID, groupID, userID, ip string, day time.Time) (*PhotoUploadSession, error) {
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -72,11 +74,19 @@ func (s *PhotoStore) GetOrCreateUploadSession(ctx context.Context, photoID, grou
 		SELECT photo_id, group_id, user_id, completed_at IS NOT NULL
 		FROM photo_upload_sessions WHERE photo_id = $1
 	`, photoID).Scan(&session.PhotoID, &session.GroupID, &session.UserID, &session.Completed)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrUploadSessionConflict
+	}
 	if err != nil {
 		return nil, fmt.Errorf("get upload session: %w", err)
 	}
 	if session.GroupID != groupID || session.UserID != userID {
-		return nil, errors.New("upload session belongs to another user or group")
+		return nil, ErrUploadSessionConflict
+	}
+	if !session.Completed {
+		if err := reservePhotoUpload(ctx, tx, day, ip, photoID); err != nil {
+			return nil, err
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err

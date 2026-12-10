@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/netip"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 
@@ -115,9 +117,26 @@ func (h *UploadHandler) PresignUploads(w http.ResponseWriter, r *http.Request) {
 		}
 		photoID = parsedPhotoID.String()
 	}
-	session, err := h.Photos.GetOrCreateUploadSession(r.Context(), photoID, req.GroupID, userID)
+	peer, err := netip.ParseAddrPort(r.RemoteAddr)
 	if err != nil {
+		http.Error(w, "Could not determine client IP", http.StatusBadRequest)
+		return
+	}
+	now := time.Now().UTC()
+	day := now.Truncate(24 * time.Hour)
+	session, err := h.Photos.GetOrCreateUploadSession(r.Context(), photoID, req.GroupID, userID, peer.Addr().WithZone("").Unmap().String(), day)
+	if errors.Is(err, store.ErrDailyUploadQuota) {
+		reset := day.Add(24 * time.Hour)
+		w.Header().Set("Retry-After", strconv.FormatInt(max(1, int64((time.Until(reset)+time.Second-1)/time.Second)), 10))
+		http.Error(w, "Daily upload limit reached: 100 photos per IP. Try again after 00:00 UTC.", http.StatusTooManyRequests)
+		return
+	}
+	if errors.Is(err, store.ErrUploadSessionConflict) || errors.Is(err, store.ErrPhotoNotFound) {
 		http.Error(w, "Upload ID cannot be reused", http.StatusConflict)
+		return
+	}
+	if err != nil {
+		http.Error(w, "Could not authorize photo upload", http.StatusInternalServerError)
 		return
 	}
 	if session.Completed {
