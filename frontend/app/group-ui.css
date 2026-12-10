@@ -3005,3 +3005,121 @@
   background: var(--color-primary-soft);
   color: var(--color-primary);
 }
+
+.ios-gallery-name-button {
+  display: inline-flex;
+  min-height: 40px;
+  max-width: 100%;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 700;
+  transition:
+    background-color 140ms ease,
+    transform 140ms ease;
+}
+
+.ios-gallery-name-button:hover {
+  background: var(--color-primary-soft);
+}
+
+.ios-gallery-name-button:active {
+  transform: scale(0.98);
+}
+
+.ios-gallery-name-button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.ios-gallery-name-button svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.face-name-dialog h2 {
+  overflow-wrap: anywhere;
+}
+
+.face-name-form {
+  margin-top: 18px;
+}
+
+.face-name-form label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--color-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.face-name-form input {
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  padding: 0 13px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.face-name-form input:focus-visible {
+  border-color: var(--color-primary);
+  outline: 3px solid color-mix(in srgb, var(--color-primary) 20%, transparent);
+  outline-offset: 1px;
+}
+
+.face-name-form input:disabled {
+  cursor: wait;
+  opacity: 0.62;
+}
+
+.face-name-dialog .face-cluster-confirm-actions {
+  flex-wrap: wrap;
+}
+
+.face-cluster-confirm-actions .face-name-clear {
+  margin-right: auto;
+  border-color: var(--color-danger-border);
+  color: var(--color-danger);
+}
+
+.face-cluster-confirm-actions .face-name-clear:hover:not(:disabled) {
+  background: var(--color-danger-soft);
+}
+
+.ios-group-page .face-group-name {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  padding-inline: 4px;
+  color: var(--color-ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#face-cluster-merge-name {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 520px) {
+  .ios-group-page .face-group-name {
+    font-size: 13px;
+  }
+}

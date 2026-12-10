@@ -39,6 +39,7 @@ type GroupMember = {
 };
 type FaceGroup = {
   id: string;
+  name: string | null;
   photo_count: number;
   preview_url: string;
   bbox: number[];
@@ -1141,6 +1142,19 @@ function GroupGallery({ groupId }: { groupId: string }) {
   const selectedFaceGroupSet = useMemo(() => new Set(selectedFaceGroupIDs), [selectedFaceGroupIDs]);
   const allSelected = overview.face_groups.length > 0 && overview.face_groups.every((item) => selectedFaceGroupSet.has(item.id));
   const selectAllLabel = allSelected ? "Deselect all" : "Select all";
+  // Mirrors the server's merge rule: the first selected group's name wins,
+  // otherwise the first named group in selection order. Names are never combined.
+  const selectedFaceNames = selectedFaceGroupIDs.map(
+    (id) => overview.face_groups.find((face) => face.id === id)?.name ?? null,
+  );
+  const retainedMergeName = selectedFaceNames.find((name): name is string => Boolean(name)) ?? null;
+  const droppedMergeNames = Array.from(
+    new Set(
+      selectedFaceNames.filter(
+        (name): name is string => Boolean(name) && name !== retainedMergeName,
+      ),
+    ),
+  );
 
   function toggleFaceGroupSelection(faceGroupID: string) {
     setSelectedFaceGroupIDs((current) =>
@@ -1668,7 +1682,11 @@ function GroupGallery({ groupId }: { groupId: string }) {
                         role="dialog"
                         aria-modal="true"
                         aria-labelledby="face-cluster-confirm-title"
-                        aria-describedby="face-cluster-confirm-description"
+                        aria-describedby={
+                          faceClusterAction === "merge"
+                            ? "face-cluster-confirm-description face-cluster-merge-name"
+                            : "face-cluster-confirm-description"
+                        }
                         tabIndex={-1}
                         initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.97 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -1688,6 +1706,15 @@ function GroupGallery({ groupId }: { groupId: string }) {
                             ? "The selected groups become one. The first selected group is kept, and future clustering preserves the merge. Photos are not deleted."
                             : "This permanently removes the selected groups’ face detections and face data. Their photos remain in All Photos. This can’t be undone."}
                         </p>
+                        {faceClusterAction === "merge" && (
+                          <p id="face-cluster-merge-name">
+                            {retainedMergeName
+                              ? `The merged group will be named “${retainedMergeName}”.`
+                              : "None of the selected groups has a name, so the merged group will be unnamed."}
+                            {droppedMergeNames.length > 0 &&
+                              ` ${droppedMergeNames.map((name) => `“${name}”`).join(", ")} will not be kept.`}
+                          </p>
+                        )}
                         {faceClusterActionError && (
                           <p className="face-cluster-confirm-error" role="alert">
                             {faceClusterActionError}
@@ -2049,7 +2076,10 @@ function GroupGallery({ groupId }: { groupId: string }) {
                 const imageStyle = getFaceCoverStyle(face.bbox, width, height);
                 const selected = selectedFaceGroupSet.has(face.id);
                 const faceBlobClipPath = getFaceBlobClipPath(face.id);
-                const faceLabel = `${face.photo_count} ${face.photo_count === 1 ? "photo" : "photos"} with this face`;
+                const photoCountLabel = `${face.photo_count} ${face.photo_count === 1 ? "photo" : "photos"}`;
+                const faceLabel = face.name
+                  ? `${face.name}, ${photoCountLabel}`
+                  : `${photoCountLabel} with this face`;
                 const faceGroupHref = `/groups/${encodeURIComponent(groupId)}/gallery/${encodeURIComponent(face.id)}`;
                 const faceCardContent = (
                   <div
@@ -2089,6 +2119,11 @@ function GroupGallery({ groupId }: { groupId: string }) {
                       </span>
                     )}
                   </div>
+                );
+                const faceNameLabel = face.name && (
+                  <span className="face-group-name" title={face.name} aria-hidden="true">
+                    {face.name}
+                  </span>
                 );
                 return (
                   <motion.div
@@ -2155,6 +2190,7 @@ function GroupGallery({ groupId }: { groupId: string }) {
                           onClick={() => toggleFaceGroupSelection(face.id)}
                         >
                           {faceCardContent}
+                          {faceNameLabel}
                         </button>
                       ) : (
                         <Link
@@ -2163,6 +2199,7 @@ function GroupGallery({ groupId }: { groupId: string }) {
                           aria-label={faceLabel}
                         >
                           {faceCardContent}
+                          {faceNameLabel}
                           <LinkPendingStatus />
                         </Link>
                       )}
