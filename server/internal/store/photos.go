@@ -118,6 +118,7 @@ type FaceEmbedding struct {
 type FaceGroup struct {
 	ID         string    `json:"id"`
 	Label      string    `json:"label"`
+	Name       *string   `json:"name"`
 	PhotoCount int       `json:"photo_count"`
 	PreviewURL string    `json:"preview_url"`
 	BBox       []int32   `json:"bbox"`
@@ -299,6 +300,10 @@ func (s *PhotoStore) MergeFaceClusters(ctx context.Context, groupID string, clus
 	if err := validateFaceClustersInGroup(ctx, tx, groupID, clusterIDs); err != nil {
 		return err
 	}
+	names, err := loadFaceClusterNames(ctx, tx, groupID, clusterIDs)
+	if err != nil {
+		return err
+	}
 
 	targetID := clusterIDs[0]
 	if _, err := tx.Exec(ctx, `UPDATE face_clusters SET is_manual = TRUE WHERE group_id = $1 AND id::text = $2`, groupID, targetID); err != nil {
@@ -316,6 +321,9 @@ func (s *PhotoStore) MergeFaceClusters(ctx context.Context, groupID string, clus
 		WHERE group_id = $1 AND id::text = ANY($2::text[])
 	`, groupID, clusterIDs[1:]); err != nil {
 		return fmt.Errorf("remove merged source clusters: %w", err)
+	}
+	if err := applyMergedFaceClusterName(ctx, tx, groupID, targetID, names, clusterIDs); err != nil {
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit face cluster merge: %w", err)
@@ -434,7 +442,8 @@ func (s *PhotoStore) FaceGroupOverview(ctx context.Context, groupID string) (*Fa
 		FailedPhotoIDs:     make([]string, 0),
 	}
 	rows, err := s.Pool.Query(ctx, `
-		SELECT fc.id, fc.created_at, COUNT(DISTINCT fe.photo_id), representative.preview_url, representative.bbox
+		SELECT fc.id, fc.created_at, COUNT(DISTINCT fe.photo_id), representative.preview_url, representative.bbox,
+			`+faceClusterNameSQL+`
 		FROM face_clusters fc
 		JOIN face_embeddings fe ON fe.cluster_id = fc.id
 		JOIN LATERAL (
@@ -455,7 +464,7 @@ func (s *PhotoStore) FaceGroupOverview(ctx context.Context, groupID string) (*Fa
 	}
 	for rows.Next() {
 		var faceGroup FaceGroup
-		if err := rows.Scan(&faceGroup.ID, &faceGroup.CreatedAt, &faceGroup.PhotoCount, &faceGroup.PreviewURL, &faceGroup.BBox); err != nil {
+		if err := rows.Scan(&faceGroup.ID, &faceGroup.CreatedAt, &faceGroup.PhotoCount, &faceGroup.PreviewURL, &faceGroup.BBox, &faceGroup.Name); err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("scan face group: %w", err)
 		}

@@ -10,6 +10,7 @@ import { CollectionBackLink, collectionTitle } from "./CollectionNavigation";
 import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import ActionConfirmation, { type ConfirmationAction } from "../../../../../components/ActionConfirmation";
+import FaceNameDialog from "../../../../../components/FaceNameDialog";
 import SelectionPanel from "../../../../../components/SelectionPanel";
 import GroupPickerDrawer from "../../../../../components/GroupPickerDrawer";
 import { LoadingLabel, Skeleton } from "../../../../../components/Loading";
@@ -24,7 +25,7 @@ type Photo = {
   status: string;
   created_at: string;
 };
-type FaceGroup = { id: string; preview_url: string; bbox: number[] };
+type FaceGroup = { id: string; preview_url: string; bbox: number[]; name: string | null };
 
 function faceImageStyle(bbox: number[], width: number, height: number): CSSProperties | undefined {
   if (bbox.length !== 4 || !bbox.every(Number.isFinite) || width <= 0 || height <= 0) return;
@@ -65,6 +66,15 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
   const [facePreview, setFacePreview] = useState("");
   const [faceBounds, setFaceBounds] = useState<number[]>([]);
   const [faceDimensions, setFaceDimensions] = useState<[number, number]>([0, 0]);
+  const [faceGroupFound, setFaceGroupFound] = useState(false);
+  const [faceName, setFaceName] = useState<string | null>(null);
+  const [nameDialogOpen, setNameDialogOpen] = useState(false);
+  const [nameBusy, setNameBusy] = useState<"save" | "clear" | null>(null);
+  const [nameError, setNameError] = useState("");
+  // A ref, not state: two submits in the same frame both see the stale
+  // nameBusy value, but the ref is set synchronously by the first one.
+  const nameBusyRef = useRef(false);
+  const nameButtonRef = useRef<HTMLButtonElement>(null);
   const [activePhoto, setActivePhoto] = useState<Photo | null>(null);
   const [readAttempt, setReadAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -124,6 +134,8 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
           const selectedFace = faceGroups.face_groups.find((face) => face.id === collectionId);
           setFacePreview(selectedFace?.preview_url ?? "");
           setFaceBounds(selectedFace?.bbox ?? []);
+          setFaceGroupFound(Boolean(selectedFace));
+          setFaceName(selectedFace?.name ?? null);
         }).catch(() => {
           // The preview is optional once photos and group access have loaded.
         });
@@ -139,6 +151,8 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
     setFacePreview("");
     setFaceBounds([]);
     setFaceDimensions([0, 0]);
+    setFaceGroupFound(false);
+    setFaceName(null);
     void load(initialReadSignal(controller.signal))
       .catch((loadError: unknown) => {
         if (!controller.signal.aborted)
@@ -363,6 +377,46 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
     }
   }
 
+  async function updateFaceName(name: string | null) {
+    if (nameBusyRef.current) return;
+    nameBusyRef.current = true;
+    setNameBusy(name === null ? "clear" : "save");
+    setNameError("");
+    try {
+      if (!supabase) throw new Error("Supabase is not configured.");
+      const { data, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const token = data.session?.access_token;
+      if (!token) throw new Error("Sign in to name this person.");
+      const path = `${api}/api/groups/${encodeURIComponent(groupId)}/face-groups/${encodeURIComponent(collectionId)}`;
+      const response = await fetch(name === null ? `${path}/name` : path, {
+        method: name === null ? "DELETE" : "PATCH",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(name === null ? {} : { "Content-Type": "application/json" }),
+        },
+        body: name === null ? undefined : JSON.stringify({ name }),
+      });
+      if (!response.ok) {
+        throw new Error(
+          response.status === 404
+            ? "This face group is no longer available. It may have changed, or you may no longer have access."
+            : (await response.text()).trim() || "Could not update this name.",
+        );
+      }
+      const updated = (await response.json()) as { id: string; name: string | null };
+      setFaceName(updated.name);
+      setNameDialogOpen(false);
+      showToast(updated.name ? "Name saved" : "Name removed");
+    } catch (failure) {
+      setNameError(failure instanceof Error ? failure.message : "Could not update this name.");
+    } finally {
+      nameBusyRef.current = false;
+      setNameBusy(null);
+    }
+  }
+
+  const displayTitle = faceName ?? title;
   const isAllPhotos = collectionId === "all";
   useSlowServerStatus(loading, `${groupId}:${collectionId}:${readAttempt}`);
 
@@ -399,7 +453,7 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
                 id="gallery-title"
                 className="min-w-0 flex-1 break-words text-[clamp(2.15rem,6.4vw,3.7rem)] font-bold leading-[1.04] tracking-[-0.065em]"
               >
-                {error ? "Collection unavailable" : title}
+                {error ? "Collection unavailable" : displayTitle}
               </h1>
               {facePreview && (
                 <span className="ios-gallery-face-blob" role="img" aria-label="Selected face">
@@ -412,6 +466,24 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
                 </span>
               )}
             </div>
+            {!error && faceGroupFound && (
+              <button
+                ref={nameButtonRef}
+                className="ios-gallery-name-button"
+                type="button"
+                aria-label={faceName ? `Rename ${faceName}` : "Add a name for this person"}
+                onClick={() => {
+                  setNameError("");
+                  setNameDialogOpen(true);
+                }}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" />
+                  <path d="m15 5 4 4" />
+                </svg>
+                <span>{faceName ? "Rename" : "Add name"}</span>
+              </button>
+            )}
             {!isAllPhotos && photoCount}
           </div>
         </motion.div>
@@ -582,7 +654,7 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
         ) : (
           <motion.div
             className="ios-photo-gallery grid grid-cols-2 gap-x-2.5 gap-y-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5"
-            aria-label={`${title} gallery`}
+            aria-label={`${displayTitle} gallery`}
             role="group"
             initial="hidden"
             animate="show"
@@ -753,6 +825,16 @@ function CollectionGallery({ groupId, collectionId }: { groupId: string; collect
         action={confirmation}
         onDismiss={() => setConfirmation(null)}
         fallbackFocus={confirmationFallback}
+      />
+      <FaceNameDialog
+        open={nameDialogOpen}
+        currentName={faceName}
+        busy={nameBusy}
+        error={nameError}
+        onSave={(name) => void updateFaceName(name)}
+        onClear={() => void updateFaceName(null)}
+        onDismiss={() => setNameDialogOpen(false)}
+        fallbackFocus={() => nameButtonRef.current}
       />
     </main>
   );
