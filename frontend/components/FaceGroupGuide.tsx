@@ -41,11 +41,13 @@ export default function FaceGroupGuide({
   fallbackFocusRef,
 }: FaceGroupGuideProps) {
   const [open, setOpen] = useState(false);
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState(1);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const reduceMotion = useReducedMotion();
   const transition = reduceMotion ? { duration: 0 } : exampleTransition;
-  const merge = step === 1;
+  const eligibility = step === 1;
+  const merge = step === 2;
+  const lastTip = step === 3;
 
   useEffect(() => {
     if (!canOpen || dismissedInPage) return;
@@ -94,12 +96,36 @@ export default function FaceGroupGuide({
           aria-labelledby="face-guide-title"
           aria-describedby="face-guide-description"
         >
-          <p className="face-cluster-confirm-eyebrow">Tip {step} of 2</p>
+          <p className="face-cluster-confirm-eyebrow">Tip {step} of 3</p>
           <h2 id="face-guide-title" ref={titleRef} tabIndex={-1}>
-            {merge ? "Merge duplicate face groups" : "Remove unwanted face groups"}
+            {eligibility ? "Important: How faces are found" : merge ? "Merge duplicate face groups" : "Remove unwanted face groups"}
           </h2>
-          <div key={step} className="face-group-guide-preview" aria-hidden="true">
-            {merge ? (
+          <div key={step} className={eligibility ? "face-group-guide-preview is-eligibility" : "face-group-guide-preview"} aria-hidden="true">
+            {eligibility ? (
+              <>
+                {[1, 2].map((photoCount) => (
+                  <div
+                    key={photoCount}
+                    className="face-group-guide-example"
+                    style={firstBlobStyle}
+                  >
+                    <div className="face-group-guide-example-photos">
+                      <Skeleton className="face-group-guide-blob" />
+                      {photoCount === 2 && (
+                        <motion.div
+                          initial={{ opacity: reduceMotion ? 1 : 0 }}
+                          animate={reduceMotion ? { opacity: 1 } : { opacity: [0, 0, 1] }}
+                          transition={transition}
+                        >
+                          <Skeleton className="face-group-guide-blob" />
+                        </motion.div>
+                      )}
+                    </div>
+                    <span>{photoCount === 1 ? "1 photo · Hidden" : "2 photos · Shown"}</span>
+                  </div>
+                ))}
+              </>
+            ) : merge ? (
               <>
                 <motion.div
                   className="face-group-guide-tile"
@@ -154,7 +180,14 @@ export default function FaceGroupGuide({
             )}
           </div>
           <p id="face-guide-description">
-            {merge
+            {eligibility ? (
+              <>
+                A face group appears only when AI finds the same person in at least two different
+                photos. This helps filter out people who appear only once, such as someone in the
+                background of a crowd. <strong>AI can make mistakes.</strong> It may miss someone or
+                group different people together.
+              </>
+            ) : merge
               ? "Open the face-selection menu, select two or more groups for the same person, then choose Merge to combine them."
               : "Select one or more unwanted face groups and choose Remove in the face-selection menu. This permanently removes their face data. Their photos stay in All Photos."}
           </p>
@@ -166,11 +199,11 @@ export default function FaceGroupGuide({
             >
               Skip
             </button>
-            {!merge && (
+            {!eligibility && (
               <button
                 className="face-cluster-confirm-cancel"
                 type="button"
-                onClick={() => setStep(1)}
+                onClick={() => setStep(step - 1)}
               >
                 Back
               </button>
@@ -178,9 +211,9 @@ export default function FaceGroupGuide({
             <button
               className="face-cluster-confirm-submit"
               type="button"
-              onClick={merge ? () => setStep(2) : dismiss}
+              onClick={lastTip ? dismiss : () => setStep(step + 1)}
             >
-              {merge ? "Next" : "Done"}
+              {lastTip ? "Done" : "Next"}
             </button>
           </div>
         </AnimatedPopupDialog>

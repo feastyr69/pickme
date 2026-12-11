@@ -3005,3 +3005,26 @@
   background: var(--color-primary-soft);
   color: var(--color-primary);
 }
+
+.face-group-guide-preview.is-eligibility {
+  grid-template: auto / repeat(2, minmax(0, 1fr));
+}
+
+.face-group-guide-example {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.face-group-guide-example-photos {
+  display: flex;
+  gap: 4px;
+}
+
+.face-group-guide-example-photos .face-group-guide-blob {
+  width: clamp(28px, 10vw, 44px);
+  height: clamp(28px, 10vw, 44px);
+}
